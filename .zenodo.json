@@ -1,0 +1,26 @@
+{
+  "title": "Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "For every fixed rational 0 < ξ < 1/2 and all sufficiently large n, we construct an explicit uniform polynomial-time classical split-state non-malleable code encoding ℓ = ⌈(1 − 2ξ)n⌉ bits into two n-bit states at rate at least 1/2 − ξ, with perfect correctness and stretched-exponential error at most 2^(−n^c) for some c = c(ξ) > 0 against arbitrary local quantum tampering with pre-shared entanglement of unbounded dimension. The rates approach the split-state capacity of one half. For each pair of noncommunicating operations and each shared state, one message-independent distribution simulates the decoded output for every payload, allowing a symbol that copies the payload. The construction derives a key from the left state and a short seed stored on the right. Alternating extraction protects this key against each short classical report about the key derived from the tampered inputs. A coherent measurement uses a hash to recover the label on large spectral components, even when their projections do not commute. On the remaining components, a tree of short functions supplies an authentication equation that is unlikely to hold. A comparison of amplitudes across spectral bands keeps the error independent of the dimension of the shared state.",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    }
+  ],
+  "version": "1.0.0",
+  "publication_date": "2026-12-31",
+  "license": "cc-by-4.0",
+  "keywords": [
+    "non-malleable codes",
+    "split-state tampering",
+    "quantum side information",
+    "entanglement",
+    "randomness extraction"
+  ]
+}

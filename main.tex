@@ -1,0 +1,1995 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering},
+  pdfauthor={Qian Peng and Peiwei Wu}
+}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{proposition}[lemma]{Proposition}
+\newcommand{\bits}{\{0,1\}}
+\newcommand{\F}{\mathbb F}
+\newcommand{\E}{\mathbb E}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\msg}{M}
+\newcommand{\pad}{a_{\mathrm{pad}}}
+\newcommand{\base}{c_{\mathrm{base}}}
+\newcommand{\shift}{\mathsf{sh}}
+\newcommand{\codekey}{\mathcal K}
+\newcommand{\same}{\mathsf{same}}
+\newcommand{\dummy}{\mathsf{dum}}
+\newcommand{\alice}{\mathsf{Alice}}
+\newcommand{\bob}{\mathsf{Bob}}
+\newcommand{\hmin}{H_{\min}}
+\newcommand{\ein}{\varepsilon_{\mathrm{in}}}
+\newcommand{\eout}{\varepsilon_{\mathrm{out}}}
+\newcommand{\etag}{\varepsilon_{\mathrm{tag}}}
+\newcommand{\ehash}{\varepsilon_{\mathrm{hash}}}
+\newcommand{\etail}{\varepsilon_{\mathrm{tail}}}
+\newcommand{\esch}{\varepsilon_{\mathrm{sched}}}
+\newcommand{\ec}{\varepsilon_0}
+\newcommand{\capH}{H_{\mathrm{cap}}}
+\newcommand{\dpur}{D_{\mathrm p}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\abs}[1]{\lvert #1\rvert}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{\nolinkurl{doi:#1}}}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\TV}{TV}
+\DeclareMathOperator{\Enc}{Enc}
+\DeclareMathOperator{\Dec}{Dec}
+\DeclareMathOperator{\Open}{Open}
+\DeclareMathOperator{\Ext}{Ext}
+\DeclareMathOperator{\Lin}{Lin}
+\DeclareMathOperator{\pref}{pr}
+\DeclareMathOperator{\cut}{cut}
+
+\title{Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering}
+\author{Qian Peng\thanks{Corresponding author. Email: \texttt{qianpeng@student.unimelb.edu.au}.}
+  \and Peiwei Wu}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+For every fixed rational \(0<\xi<1/2\) and all sufficiently large \(n\),
+we construct an explicit uniform polynomial-time classical split-state
+non-malleable code encoding \(\ell=\lceil(1-2\xi)n\rceil\) bits into two
+\(n\)-bit states at rate at least \(1/2-\xi\), with perfect correctness
+and stretched-exponential error at most \(2^{-n^c}\) for some \(c=c(\xi)>0\)
+against arbitrary local quantum tampering with pre-shared entanglement
+of unbounded dimension.
+The rates approach the split-state capacity of one half.
+For each pair of noncommunicating operations and each shared state,
+one message-independent distribution simulates the decoded output
+for every payload, allowing a symbol that copies the payload.
+The construction derives a key from the left state and a short seed
+stored on the right. Alternating extraction protects this key against
+each short classical report about the key derived from the tampered inputs.
+A coherent measurement uses a hash to recover the label on large spectral
+components, even when their projections do not commute.
+On the remaining components, a tree of short functions supplies an
+authentication equation that is unlikely to hold.
+A comparison of amplitudes across spectral bands keeps the error
+independent of the dimension of the shared state.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Suppose two devices each read one bit of the state they store and use it
+to choose how to edit that state. With shared randomness we can fix the
+random tape and assign an answer to each possible bit at each device.
+An entangled pair of qubits defeats this description. On
+\((|00\rangle+|11\rangle)/\sqrt 2\), let the left device measure \(Z\)
+or \(X\) and the right device measure \((3Z+4X)/5\) or \((3Z-4X)/5\),
+where \(Z,X\) are the Pauli matrices. For the two signs returned
+by these measurements, the four correlations, with the last
+subtracted, give \((3+3+4+4)/5=14/5\). Any pair of classical
+answer tables gives at most two, since one of the sum and difference
+of the right answers vanishes. Neither device has sent a bit to the other.
+
+This example matters when the left state supplies the randomness for
+a long key and the right state holds an encrypted payload. We need to
+compare what the two devices can make the decoder accept. Alternating
+extraction lets us ask one short question at a time about the key
+computed after tampering. A hash then identifies the relevant part of
+that key coherently, even for noncommuting projections. This leaves
+room for a payload almost as long as one state.
+
+\subsection{The model and the result}
+
+A randomized classical encoder maps \(\msg\in\mathcal M=\bits^\ell\) to
+two strings in \(\bits^n\). The deterministic decoder takes values in
+\(\mathcal M\cup\{\bot\}\), where \(\bot\) denotes rejection. A tampering
+strategy \(\mathcal A\) consists of a shared density operator on a Hilbert
+tensor product and two local quantum channels. Each channel takes its
+own string and share of the state and returns an \(n\)-bit string.
+The channels do not communicate. The shared state may include shared
+randomness and is independent of the encoder. For a distribution \(Q\)
+on \(\mathcal M\cup\{\bot,\same\}\), write \(Q[\same\mapsto\msg]\)
+for the law obtained by replacing the copy symbol by \(\msg\).
+We use total variation distance
+\(\TV(p,q)=\max_{\mathcal D}|p(\mathcal D)-q(\mathcal D)|\).
+
+\begin{theorem}\label{thm:main}
+Fix a rational \(0<\xi<1/2\). For all sufficiently large \(n\) there
+is a uniform polynomial-time code as above with
+\(\ell=\lceil(1-2\xi)n\rceil\) and perfect correctness for every
+choice of its fair random bits. There is a constant \(c=c(\xi)>0\)
+such that for every strategy \(\mathcal A\) of arbitrary local
+dimensions there exists a single \(Q=Q_{\mathcal A}\) satisfying
+\[
+ \TV\bigl(\Dec(\mathcal A(\Enc(\msg))),\,Q[\same\mapsto\msg]\bigr)
+ \le 2^{-n^c}\qquad(\msg\in\mathcal M).
+\]
+The rate \(\ell/(2n)\) is at least \(1/2-\xi\).
+\end{theorem}
+
+The quantifier over messages follows the choice of \(Q\). The observable
+in the theorem is the decoded classical output. We give no secrecy
+guarantee for a joint observation of the two residual laboratories.
+Ordinary density operators on arbitrary tensor-product spaces are
+allowed. The proof first works in finite dimensions and takes a limit at
+fixed \(n\). A smaller rational loss suffices for any prescribed positive
+real rate tolerance.
+
+\subsection{Relation to earlier work}
+
+Dziembowski, Pietrzak and Wichs introduced non-malleable codes at
+ICS 2010~\cite{DPW}. Cheraghchi and Guruswami proved that classical
+split-state capacity is \(1/2\)~\cite{CG}. Their converse already applies
+to tampering on one half, a subclass of the strategies here. Thus their
+upper bound and Theorem~\ref{thm:main} give the same limiting capacity
+in the present model. The converse is used only for this interpretation.
+
+In their STOC 2014 work, Aggarwal, Dodis and Lovett used inner
+products and additive combinatorics to encode many message bits
+in two classical states~\cite{ADL}. Li obtained explicit constant-rate two-state codes
+with exponentially small error~\cite{Li}. Two December 2026 preprints
+approach capacity for classical split-state tampering without pre-shared
+entanglement. Wang and Tan~\cite{WT} report total length
+\(2k+O(k/\log k)\) for \(k\) prescribed bits against separate tampering
+functions. Blackthorn~\cite[Theorem~17.1]{Blackthorn} obtains balanced
+shares and exponentially small error at every fixed rate below \(1/2\),
+and also treats bounded classical communication. The opening example
+explains why a guarantee for every pair of classical functions does
+not by itself cover entangled devices.
+
+Aggarwal, Boddu and Jain constructed explicit split-state codes for
+classical messages secure against entangled tampering~\cite{ABJ}.
+Batra, Boddu and Jain obtained a two-state randomness encoder of
+rate \(1/2\) and a two-state code of rate approaching \(1/5\) for
+uniform classical messages~\cite{BBJ}. For prescribed messages,
+Boddu~\cite[Theorem~12 and Corollaries~23--24]{Boddu} adds fresh
+padding before applying a keyed permutation. His rates approach
+\(1/5\) for unequal shares and \(1/8\) for balanced shares, counting
+both shares in the denominator. To our knowledge, \(1/5\) was the best
+previous limiting rate for explicit codes with two classical shares
+and a single simulator for all messages under arbitrary entangled
+tampering.
+
+Our comparison for a prescribed message follows Boddu's
+uniform-ciphertext hybrid~\cite[Lemma~11]{Boddu}. Smoothing lets the
+right laboratory produce the returned seed first and postpone the
+continuation that produces the original and returned
+ciphertexts~\cite[Lemmas~13--14]{Boddu}. Boddu controls
+mean-one selection by factoring the positive scaling and bounding its
+disturbance~\cite[Lemmas~15--16 and Theorem~17]{Boddu}. His second
+moment comes from permutation fibers~\cite[Lemma~18]{Boddu}.
+Here the incidence estimate~\eqref{eq:moment} supplies the second
+moment for our encryption.
+
+Boddu's comparison retains the full recomputed key on changed
+inputs~\cite[Section~4.3]{Boddu}. We use quantum alternating extraction
+in the spirit of~\cite{BBJ} to protect the original key against each
+fixed short report about the recomputed key. A signed split of the
+effects for returned base ciphertexts accounts for concentrated
+outcomes. For the remaining effects, coherent spectral hashing
+recovers the necessary labels even when their projections do not
+commute. This lets us compare a decoded event using only short
+reports, leaving room for an \(\ell+o(n)\)-bit key and a rate of at
+least \(1/2-\xi\) with balanced shares. We cite the three preprints
+for comparison and use no unrefereed result from 2025--2026 as a
+premise of the proof.
+
+\subsection{Why a short report is enough}\label{sec:route}
+
+Let \(X\) be uniform on \(n\) bits, \(Y\) an independent seed and
+\(\pi\) a fixed-point-free permutation. For each \(y\) the two keys
+\(\codekey(X,y),\codekey(\pi(X),y)\) have joint support of size at
+most \(2^n\). If the first \(k\)-bit key were within \(\eta\) of
+uniform given the second and \(Y\), their identical marginal laws with
+\(Y\) would put the pair within \(2\eta\) of two independent uniform
+keys with \(Y\). Testing outside the support yields
+\[
+ 1-2^{n-2k}\le 2\eta .
+\]
+For \(\eta<1/4\), integrality forces \(2k\le n\). In a perfectly
+correct encryption with all ciphertext laws within \(\epsilon<1/2\)
+of one common law, the set of ciphertexts decryptable to any fixed
+message under some key has common mass at least \(1-\epsilon\).
+A ciphertext belongs to at most \(2^k\) such sets. Summation gives
+\(2^k\ge (1-\epsilon)2^\ell\), hence \(k\ge\ell\). Full disclosure
+would limit this approach to rate \(1/4\).
+
+There is a second obstacle. The devices can replace both states by
+an encoding of a message of their choice. All such replacements
+succeed, yet their law is independent of the payload. For example,
+consider just a base tag determined by three \(m\)-bit authentication
+words. At a fixed replacement seed some triple has at least
+\(2^{n-3m}\) left preimages. Choose a left preimage uniformly and,
+independently of it, choose the replacement nonce and masked word
+uniformly and independently, supplying the tag for the fixed triple.
+In a reference experiment with independent uniform original inputs
+of lengths \(n,d\), lists of sizes \(a_1,a_2\) for the left replacement
+and base ciphertext leave at least
+\[
+ 1-2^{-n-d}-a_1 2^{-(n-3m)}-a_2 2^{-(\ell+m)}
+\]
+of accepted replacements with a changed input pair outside both lists.
+A proof must account for their contribution to the simulator.
+
+Our comparison starts with an independent uniform ciphertext.
+A signed difference accounts for the part of the right operation
+concentrated on particular returned base ciphertexts. In the remaining
+operation each base ciphertext has a small effect. A hash of the
+recomputed key suffices to compare its large spectral components.
+For smaller components a tree supplies a row whose seed has substantial
+mass below a spectral threshold. One authentication equation suppresses
+that mass on acceptance. Repeating this argument uses the long hash
+only once. A separate classical report is allowed for each fixed
+sequence of rows. The final comparison restores interference between
+spectral bands before testing the decoded event.
+
+\subsection{Conventions and entropy estimates}\label{sec:conventions}
+
+Logarithms are binary. We write \(A\le B\) for positive semidefinite
+order and take inverses on supports. A classical-quantum (cq) state
+is block diagonal in its classical label. Substates have trace at most
+one. Trace distance \(\Delta\) is half the trace norm, equal for
+equal-mass states to the maximum probability difference on an effect
+\(0\le V\le I\). A positive operator-valued measure (POVM) consists of
+positive effects summing to \(I\). Pulling back classical output
+projectors through a channel gives such a measure. We may retain a
+dilation and its work space. Local effects act on separate tensor factors.
+
+For normalized states write \(S(A)=-\tr A\log A\) and
+\(H(A\mid B)=S(AB)-S(B)\), using register names for their marginals.
+Entropy is at most the logarithm of dimension and at least minus the
+logarithm of the largest eigenvalue. Conditional entropy obeys the
+chain rule and increases weakly on dropping conditioning registers by
+strong subadditivity~\cite{LR}. For a classical \(A\) of alphabet size
+\(d_A\), it lies in \([0,\log d_A]\), by copying the label and applying
+these inequalities. Forgetting a binary mixture label increases
+conditional entropy by at most the entropy of that label. Thus if two
+such states are at distance \(e\), then
+\begin{equation}\label{eq:continuity}
+ \abs{H(A\mid B)_\rho-H(A\mid B)_\sigma}
+ \le e\log d_A+(1+e)h_2\bigl(e/(1+e)\bigr)
+ \le e\log d_A+4\sqrt e .
+\end{equation}
+Indeed, adding the negative and positive Jordan parts of \(\rho-\sigma\)
+to \(\rho\) and \(\sigma\), respectively, gives the same matrix.
+Divide it by \(1+e\) and apply the mixture bounds to the two descriptions.
+The binary entropy satisfies \(h_2(x)\le 2\sqrt x\) for \(x\le 1/2\).
+
+\subsection{Parameters and uniform arithmetic}\label{sec:parameters}
+
+Throughout, asymptotic constants may depend on \(\xi\). Set
+\[
+\begin{aligned}
+ \gamma&=2^{-14},& \alpha&=\xi/100,& d_0&=\alpha/8,\\
+ \kappa&=d_0\gamma^{16},& \eta_0&=\kappa^4,&
+ L&=\lceil 2/\kappa\rceil .
+\end{aligned}
+\]
+Put \(N=100(L+3)\) and let \(P\) be the least power of two satisfying
+\(P^N\ge n\). The remaining lengths are
+\[
+ m=P^{100},\quad b=P^4,\quad r=m/128,\quad d=P^{36},
+ \qquad n_0=\lceil n/m^L\rceil m^L .
+\]
+The right seed has \(d\) bits, a test seed \(m\) bits and a short tag
+\(b\) bits. For \(P>1\), \((P/2)^N<n\le P^N\), so
+\(\log n=O_\xi(\log P)\), \(m^L/n<2^NP^{-300}\), and
+\(n_0/m^L>2^{-N}P^{300}\). In particular \(n_0=n+o(n)\le 2n\)
+eventually. The large separation of scales simplifies the estimates.
+The resulting block lengths are asymptotic.
+
+For fields of binary degree \(2^k\), start with \(\F_2\) and
+\(\theta=1\). At step \(i\) adjoin \(z_i\) with
+\(z_i^2+z_i=\theta\) and replace \(\theta\) by \(\theta z_i\).
+The absolute trace of \(\theta\) stays one. Indeed every \(w^2+w\)
+has trace zero, so the quadratic is irreducible, and the conjugates
+\(z_i,z_i+1\) have relative trace one. We use the monomial tensor basis
+\[
+  z_1^{e_1}\cdots z_k^{e_k},\qquad e_i\in\{0,1\},
+  \quad\text{in order of }\ \sum_{i=1}^k 2^{i-1}e_i .
+\]
+Splitting a word into \(a+bz_k\) at the last step reduces multiplication
+to a constant number of multiplications at half the degree and linear
+work. Thus the arithmetic is uniform and polynomial in the binary
+degree. The trace pairing is nondegenerate, since multiplication by
+a nonzero element permutes the field.
+
+For a field of polynomial order whose degree requires a different
+construction, take the first monic irreducible binary polynomial in
+coefficient order by trial division. This is polynomial in the order.
+Existence follows by considering the roots of \(T^{2^a}-T\) in its
+splitting field. For \(a\ge2\) the union of proper subfields has size
+at most \(\sum_{i=1}^{\lfloor a/2\rfloor}2^i<2^a\), and degree one
+is immediate. We use fixed binary coordinates throughout. Addition
+of strings is XOR. The polynomial \(P_v\) uses successive field words
+of the fixed-length string \(v\) as coefficients, constant term first,
+zero padding the last word. The map \(\cut_j\) keeps the first \(j\)
+bits of its argument.
+
+The setup first forms the tree list of Section~\ref{sec:tree} on
+\(n_0\) bits. Its size determines the key and ciphertext lengths of
+Section~\ref{sec:outer}, and hence the output length of the extraction
+in Section~\ref{sec:inner}. With these choices the encoder derives
+the key, masks the payload and authenticates the result. The decoder
+recomputes the key and checks all equations. We give the full storage
+rule in Section~\ref{sec:simulation}. No spectral choice in the proof
+is part of either algorithm.
+
+\section{Hashing and a tree of short functions}\label{sec:extract}
+
+The right laboratory will hold an ensemble of positive matrices indexed
+by a key. We need a short function of the key whose output has some
+mass spread over many values even in the presence of that laboratory.
+The functions will be fixed before the ensemble is known.
+
+\subsection{Hashing with quantum side information}\label{sec:hashing}
+
+For positive blocks \(A_w\) on \(B\) of total trace at most one,
+\(\hmin(W\mid B)\ge h\) means that \(A_w\le 2^{-h}R\) for all \(w\)
+and one density operator \(R\). Write \(U_j\) for a uniform \(j\)-bit
+register. When comparing a substate with a product containing \(U_j\)
+we keep the original marginal, including its mass.
+
+\begin{lemma}\label{lem:collision}
+Suppose \(\hmin(W\mid B)\ge h\) and a uniform member \(f\) of a finite
+list of maps to \(j\) bits satisfies
+\(\Pr_f[f(w)=f(v)]\le 2^{-j}+\delta\) for distinct \(w,v\).
+For \(G=\sum_w A_w\), let \(\rho^f\) be the cq substate of the hash
+and \(B\). Then
+\begin{equation}\label{eq:collision}
+ \E_f\Delta(\rho^f,U_j\otimes G)
+ \le \tfrac12\sqrt{2^j(2^{-h}+\delta)} .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+The zero state is immediate. For a Hermitian \(D\) supported on \(G\),
+test with \(\operatorname{sign}(D)\) and pair
+\(G^{-1/4}DG^{-1/4}\) with \(G^{1/4}\operatorname{sign}(D)G^{1/4}\)
+in the Hilbert--Schmidt inner product. The squared norm of the second
+factor is at most \(\tr G\le1\), by Cauchy--Schwarz and contraction.
+Thus
+\[
+ \norm{D}_1^2\le\tr(DG^{-1/2}DG^{-1/2}).
+\]
+The numbers \(c_{wv}=\tr(A_wG^{-1/2}A_vG^{-1/2})\) are nonnegative
+and sum to \(\tr G\). Their diagonal sum is at most \(2^{-h}\),
+since the effects \(G^{-1/2}A_wG^{-1/2}\) sum to the support projection
+and we can bound each tested \(A_w\) by \(2^{-h}R\).
+For \(D_z=\sum_{w:f(w)=z} A_w-2^{-j}G\), summing the right side
+over \(z\) gives
+\[
+ \sum_{w,v}\bigl(\ind_{\{f(w)=f(v)\}}-2^{-j}\bigr)c_{wv}.
+\]
+Its average is at most \(2^{-h}+\delta\).
+Cauchy--Schwarz over the output blocks and the seed now gives
+\eqref{eq:collision}.
+\end{proof}
+
+Two lists will serve different purposes. For a seed \(z=(a,u)\) of
+\(m\) bits, regarded as two words in \(\F_{2^{m/2}}\), put
+\[
+ E(v,z)=\cut_b\bigl(uP_v(a)\bigr).
+\]
+For inputs of a common length at most \(2n\) the excess \(\delta\)
+is at most \(2n\,2^{-m/2}\). Outside the roots of a nonzero
+difference polynomial the multiplier makes the product uniform.
+
+For a single bit on an \(s_*\)-bit block, choose the least binary field
+order \(q\ge 8(s_*+1)\gamma^{-40}\) and evaluate \(P_w\) at every
+field point. Use the \(\log q\) output bits in turn as coefficients
+over the least binary field of order \(q'\ge 8(1+\log q)\gamma^{-40}\).
+For each evaluation there and each multiplier in that field take the
+absolute trace of the product. This gives \(q(q')^2\) entries, in
+lexicographic order with repetitions allowed. Two distinct words
+agree before multiplication with probability at most
+\(s_*/q+(\log q)/q'\). Otherwise the trace of their difference
+after multiplication is balanced. Hence the collision excess is
+at most \(\gamma^{40}\) and the list size is
+\(O(s_*\log^2(s_*+2))\).
+
+\subsection{A tree with a common function on siblings}\label{sec:tree}
+
+Pad the input word to \(n_0\) bits and split each node into \(m\)
+consecutive equal children for \(L\) levels. For each internal node
+and each entry of the single-bit list for its child length, include
+one row applying that same function to each of its \(m\) children
+in order. Index the resulting maps by \(h_i\), \(0\le i<D\), in
+depth order, then left to right and in list order. At each level the
+sum of child lengths counted once per parent is \(n_0/m\). Thus
+\begin{equation}\label{eq:rows}
+ D=O_\xi\bigl((n/m)\log^2(n+2)\bigr),\qquad
+ Db=O_\xi(nP^{-96}\log^2(n+2))=o(n).
+\end{equation}
+We may translate each output by its own fixed \(m\)-bit string.
+
+\begin{lemma}[Tree lemma]\label{lem:tree}
+Let \(A_w\) be positive blocks indexed by the padded words on a space
+of dimension \(q_0\), of total mass \(M_0\) with \(2^{-P}\le M_0\le1\).
+Suppose
+\[
+ \sum_w A_w\le 2I/q_0,\qquad A_w\le 2^{-d_0n_0}I/q_0 .
+\]
+For some row \(i\), write \(A[z]=\sum_{w:h_i(w)=z}A_w\), including
+any fixed translations. In the separate spectral decompositions of
+the \(A[z]\), the parts with eigenvalues at most
+\begin{equation}\label{eq:light}
+ 2^{-m+\gamma m}/q_0
+\end{equation}
+have total trace at least \(\eta_0^{L+1}M_0\).
+\end{lemma}
+
+\begin{proof}
+We first descend to a node at which no child has much mass below
+a slightly stronger entropy threshold. The chain rule will then
+force good average extraction on the children. The last step must
+transfer this conclusion back to the original bins.
+
+\paragraph{Descent.}
+At depth \(j\) consider a normalized ensemble on a node of length
+\(s_*\), with the register \(B\) still of dimension \(q_0\).
+Its density on \(B\) is at most \(2^aI/q_0\) and each node word has
+block at most \(2^{a-d_js_*}I/q_0\), where
+\[
+ d_j=d_0+j\kappa,\qquad a\le P+1+j\log(1/\eta_0).
+\]
+The root has these bounds after normalization. For a child of length
+\(l=s_*/m\), sum to obtain its marginal blocks on \(B\). If some
+child has mass at least \(\eta_0\) at eigenvalues at most
+\(2^{-d_{j+1}l}/q_0\), keep just those parts, normalize and descend
+to that child. Normalization costs at most \(\log(1/\eta_0)\) bits
+in the two bounds.
+
+Multiplying the current ensemble by \(M_0\) and all success fractions
+so far gives blocks dominated by the corresponding original marginals.
+Indeed restriction first sums positive blocks, then a spectral cut
+decreases each summed block. At depth \(L\) the word bound would
+give total mass at most \(2^{a+(1-d_L)s_*}<1\), since \(d_L\ge d_0+2\)
+and \(s_*\ge 2^{-N}P^{300}\). We therefore stop at an internal node.
+
+\paragraph{Entropy at the stopping node.}
+Write \(W_1,\ldots,W_m\) for its children of length \(l\).
+The largest eigenvalue bound on the full cq state and
+\(S(B)\le\log q_0\) give
+\begin{equation}\label{eq:chain}
+ \sum_{i=1}^m H(W_i\mid B,W_{<i})\ge d_jml-a .
+\end{equation}
+For a fixed child let \(R=(B,W_{<i})\). For each possible \(w\) of
+that child, let \(P_w^{\mathrm{hi}}\) project onto eigenvalues above
+\(2^{-d_{j+1}l}/q_0\) of its marginal block on \(B\). The total rank
+is at most \(q_0 2^{d_{j+1}l}\). Apply these projectors controlled by
+\(W_i\) and acting trivially on earlier children, then normalize.
+The resulting state \(A\) of \(W_iR\) is within \(\sqrt{\eta_0}\)
+in trace distance of the initial marginal. In fact the normalized
+projected purification has overlap at least \(\sqrt{1-\eta_0}\)
+with the original purification.
+
+The projectors commute with the marginal blocks used to define them,
+so \(A_B\le 2^aI/(q_0(1-\eta_0))\). With \(F=I_{W_i}\otimes A_R\)
+and \(Q\) the support projection of \(A\), the controlled support gives
+\begin{equation}\label{eq:rank}
+ \tr(QF)\le \sum_w\tr(P_w^{\mathrm{hi}}A_B)
+ \le \frac{2^{d_{j+1}l+a}}{1-\eta_0}.
+\end{equation}
+In particular there is no factor for the number of earlier words.
+
+\paragraph{Smoothing in different eigenbases.}
+Take positive eigenpairs \((p_u,e_u)\) of \(A\) and \((f_v,g_v)\)
+of \(F\), within the classical blocks. The weights
+\(p_u\abs{\ip{e_u}{g_v}}^2\) sum to one because \(A\) is supported
+on \(F\). Under these weights \(Z=\log(f_v/p_u)\) has
+\[
+ \E Z=H(W_i\mid R)_A,\qquad \E 2^Z=\tr(QF).
+\]
+Put \(B_0=d_{j+1}l+a+\log(1/(1-\eta_0))\).
+By \eqref{eq:rank}, integrating the tail bound \(2^{-x}\) above
+\(B_0+x\) gives \(\E(Z-B_0)_+\le 1/\ln 2<2\).
+For \(e_i=\Pr[Z<d_0 l/2]\) we obtain
+\[
+ H(W_i\mid R)_A\le B_0+2-e_i(B_0-d_0l/2).
+\]
+Applying \eqref{eq:continuity} and \eqref{eq:chain} and putting
+\(\bar e=m^{-1}\sum_i e_i\) yields
+\[
+ (B_0-d_0l/2)\bar e
+ \le \kappa l+a+a/m+\log(1/(1-\eta_0))+2
+       +\sqrt{\eta_0}\,l+4\eta_0^{1/4}.
+\]
+Since \(a=o(l)\) and \(\sqrt{\eta_0}=\kappa^2\), this gives
+\begin{equation}\label{eq:badchild}
+ \bar e\le (2/d_0)\bigl(\kappa+\sqrt{\eta_0}+o(1)\bigr)
+ \le 5\gamma^{16}.
+\end{equation}
+
+To turn this tail estimate into an operator bound, use amplitude
+columns \(\sqrt{p_u}e_u\). In the group \(2^{-h-1}<p_u\le2^{-h}\)
+delete the components with \(f_v<2^{d_0l/2-h-1}\).
+All deleted entries lie in the lower tail, so their squared
+Frobenius norm is at most \(e_i\). If \(V,\widetilde V\) are the
+initial and retained column matrices, both have Frobenius norm at
+most one. Factoring the difference of their products with their
+adjoints gives
+\(\norm{A-\widetilde V\widetilde V^*}_1\le2\sqrt{e_i}\).
+Each group now contributes at most \(2^{-h}\) times its retained
+spectral projector of \(F\). At a fixed \(f_v\) the sum of eligible
+\(2^{-h}\) is at most \(4\,2^{-d_0l/2}f_v\), by the geometric
+series. This proves
+\(\widetilde V\widetilde V^*\le 2^{2-d_0l/2}F\).
+The retained substate is cq because the entire procedure respects
+the classical blocks.
+
+\paragraph{A common row.}
+Apply \eqref{eq:collision} to the retained substates with the
+single-bit list. Undo both perturbations on the output and on the
+reference marginal. Averaging over children and list entries and
+using \eqref{eq:badchild}, the mean distance from uniform given \(R\)
+is at most
+\[
+ 2\sqrt{\eta_0}+2\sqrt{5\gamma^{16}}
+ +\sqrt{2\bigl(4\,2^{-d_0l/2}+\gamma^{40}\bigr)}
+ \le 8\gamma^8 .
+\]
+Equation~\eqref{eq:continuity} and concavity of the square root give
+mean conditional entropy at least \(1-\gamma/4\) for the bit.
+For each fixed list entry, the earlier output bits are functions of
+the earlier children. Dropping those children in favor of their
+bits can only increase the conditional entropies. The chain rule
+and averaging therefore give a single common row whose output has
+entropy at least \((1-\gamma/4)m\) given \(B\). A fixed translation
+preserves this entropy.
+
+\paragraph{Return to the original bins.}
+In each original \(A[z]\) let the high projection select eigenvalues
+above \eqref{eq:light}. Their ranks sum to at most
+\(q_0 2^{(1-\gamma)m}\), by the original trace bound.
+If the original light mass were below \(M_0\eta_0^{L+1}\), domination
+along the descent and surviving mass at least \(M_0\eta_0^j\) would
+give failure probability \(p\le\eta_0^{L+1-j}\le\eta_0\) for these
+projections on the normalized node output.
+Pinching into the two spectral parts cannot lower entropy.
+The binary flag costs at most one bit. The weighted logarithms
+of the dimension bounds for the high and complementary parts are
+\[
+ \begin{aligned}
+ &(1-p)\bigl(\log q_0+(1-\gamma)m\bigr)+p(\log q_0+m)\\
+ &\hspace{15mm}=\log q_0+(1-\gamma)m+p\gamma m .
+ \end{aligned}
+\]
+Consequently the joint entropy is at most
+\(\log q_0+(1-\gamma)m+\eta_0m+1\).
+The marginal on \(B\) has entropy at least \(\log q_0-a\).
+Since \(a=o(m)\), the resulting conditional entropy is below
+\((1-\gamma/4)m\), a contradiction.
+\end{proof}
+
+\section{Encryption and the message incidence operator}\label{sec:outer}
+
+The tree gives one useful equation on a diffuse ensemble. For an
+honest encoding we need a different property, namely mixing for
+\emph{every} nonzero combination of the equations. Two identical
+rows without shifts would make the XOR of their tags constant over
+the nonce. Four extra field words separate the characters even
+when the tree contains repetitions.
+
+\subsection{The ciphertext and its posterior}\label{sec:posterior}
+
+Use a base key \(w=(\pad,u,v,j,h,\base)\), consisting of an \(\ell\)-bit
+pad and five words in \(\F_{2^m}\). For a uniform \(m\)-bit nonce \(R\)
+and payload \(\msg\) the base ciphertext is
+\begin{equation}\label{eq:base}
+ \begin{aligned}
+ G(R)&=\cut_\ell\bigl((uRv^i)_{0\le i<\lceil\ell/m\rceil}\bigr),\\
+ W&=\msg+\pad+G(R),\\
+ T_{\mathrm{base}}&=\base+hP_{(R,W)}(j),\qquad
+ x=(R,W,T_{\mathrm{base}}).
+ \end{aligned}
+\end{equation}
+Here \(R\) is the constant coefficient in the tag polynomial.
+A full key \(J\) also contains a shift
+\(\shift=(A,B,A_1,B_1)\) of four words in \(\F_{2^{m/2}}\)
+and \(D\) masks \(c_i\in\bits^b\). All fields are independent for
+a uniform key. On \(w\) padded to \(n_0\) bits let
+\(h_i(w)=(l_i,r_i)\) be the unshifted row. Define
+\begin{equation}\label{eq:extra}
+ \begin{aligned}
+ z_i&=(l_i+AB^i,\ r_i+A_1B_1^i),\\
+ t_i&=c_i+E(x,z_i),\qquad
+ C=(x,(t_i)_{0\le i<D}) .
+ \end{aligned}
+\end{equation}
+A zeroth power is always one. The key and ciphertext lengths, the
+number of ciphertexts and the inverse density of a message fiber are
+\[
+ k=\ell+7m+Db,\quad \ell_C=\ell+2m+Db,\quad
+ N_C=2^{\ell_C},\quad D_C=N_C/2^m .
+\]
+Let \(\Open(J,C)\) reject with \(\bot\) if the base tag or any extra
+tag fails. Otherwise it returns \(W+\pad+G(R)\). In particular
+the decoder uses the pad in the key and the masked word in \(x\).
+Write \(V(J,C)=\ind_{\{\Open(J,C)\ne\bot\}}\).
+
+\begin{lemma}\label{lem:posterior}
+For a uniform key and each fixed payload the ciphertext is uniform.
+Given the payload and ciphertext, the posterior probability that a
+different ciphertext passes verification is at most
+\begin{equation}\label{eq:beta}
+ \beta=(2n+1)2^{-m},
+\end{equation}
+provided its choice is conditionally independent of the posterior
+key given those data.
+\end{lemma}
+
+\begin{proof}
+Fixing \(\msg,C\) fixes \(R\). After choosing \(u,v,j,h,\shift\)
+freely, the equations force \(\pad,\base\) and then every \(c_i\).
+Thus the same \(2^{6m}\) equally likely key choices remain at every
+\(C\), with the free fields uniform and independent.
+If \(R,W\) are unchanged, any change of tags fails. Otherwise the
+difference of the two tag polynomials is nonzero. At most \(2n\)
+values of \(j\) are roots, and elsewhere \(h\) makes the difference
+of base tags uniform. This proves \eqref{eq:beta} for each fixed
+alternative. Conditional independence permits averaging over the choice.
+\end{proof}
+
+\subsection{Mixing over the nonce}\label{sec:incidence}
+
+For a fixed payload, let \((Tf)(J)\) average \(f(C)\) over the nonce
+in \eqref{eq:base}--\eqref{eq:extra} at key \(J\). All expectations
+in the following bound use uniform probability.
+
+\begin{lemma}\label{lem:incidence}
+For a Hilbert-space-valued function \(f\) of the ciphertext,
+\begin{equation}\label{eq:mix}
+ \E_J\norm{Tf(J)-\E_C f(C)}^2
+ \le \lambda^2\E_C\norm{f(C)}^2,\qquad \lambda^2=2^{-m/3}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+We expand successively in binary characters of the extra tags,
+the base tag and the masked word. At each stage independent masks
+separate distinct frequencies in the squared norm. In the first
+expansion, for example, writing \(\mathbf t=(t_i)_i\),
+\[
+ f(x,\mathbf t)=\sum_\omega f_\omega(x)(-1)^{\omega\cdot\mathbf t},
+ \qquad \sum_\omega\E_x\norm{f_\omega(x)}^2=\E_C\norm{f(C)}^2 .
+\]
+Averaging the \(c_i\) kills every cross term between different
+\(\omega\)'s. We estimate each frequency using two independent
+nonces at the \emph{same} key.
+
+\paragraph{A nonzero extra-tag frequency.}
+Via the nondegenerate trace pairing, extend the characters on
+truncated outputs to full field characters with coefficients \(d_i\),
+some \(d_i\ne0\). For distinct nonces the two base ciphertexts
+\(x,y\) are distinct and fixed once the base key and nonces are fixed.
+In particular neither depends on the shift. Averaging the product of
+characters over \(A_1\) makes it zero unless
+\[
+ \sum_i d_i B_1^i(P_x+P_y)(l_i+AB^i)=0.
+\]
+Choose \(i\) with \(d_i\ne0\). Except when \(B=0\) or a root of
+\(P_x+P_y\) is hit, the coefficient of \(B_1^i\) is nonzero. Indeed
+for \(B\ne0\) the point \(l_i+AB^i\) is uniform as \(A\) varies.
+The exceptional probability is at most \((1+2n)2^{-m/2}\).
+Outside this exception the polynomial in \(B_1\) is nonzero because
+the powers are distinct. The root bound adds at most \(D2^{-m/2}\).
+The remaining phase, independent of \(A_1\), has modulus one.
+Thus the absolute off-diagonal contribution is bounded by
+\[
+ (1+2n+D)2^{-m/2}\E_x\norm{f_\omega(x)}^2 .
+\]
+Here Cauchy--Schwarz uses the two uniform base marginals when
+averaged over distinct nonces and the base key. The base ciphertexts
+need not be independent. Equal nonces contribute
+\(2^{-m}\E_x\norm{f_\omega(x)}^2\).
+
+\paragraph{The base tag.}
+For zero extra frequency expand \(f_0\) in the base tag characters.
+The mask \(\base\) gives orthogonality. For each nonzero frequency,
+averaging over \(h\) kills the term for distinct nonces unless the
+difference polynomial vanishes at \(j\), as in Lemma~\ref{lem:posterior}.
+This gives \(2n\,2^{-m}\) times the corresponding mean square off the
+diagonal, and \(2^{-m}\) times that mean square on the diagonal.
+
+\paragraph{The masked word.}
+For zero frequency in both tag expansions, orthogonality in \(\pad\)
+separates the characters of \(W\). Extending a nonzero word frequency
+by zeros in padded positions, the phase due to \(G(R)\) has the form
+\[
+ (-1)^{\Tr(Ru\sum_i e_i v^i)}
+\]
+with coefficients \(e_i\) not all zero. Outside at most \(2n\)
+exceptional \(v\)'s the frequency of \(R\) is uniform as \(u\) varies.
+For any coefficient function \(g(R)\), Parseval gives
+\[
+ \E_a\norm{\E_R g(R)(-1)^{\Tr(aR)}}^2=2^{-m}\E_R\norm{g(R)}^2 .
+\]
+At the exceptional points use the full mean square. This gives
+the factor \((1+2n)2^{-m}\) for a nonzero word frequency.
+The all-zero frequency averages over \(R\) to exactly \(\E_C f(C)\).
+
+Each nonconstant contribution has factor at most \(2^{-m/3}\)
+eventually, by \eqref{eq:rows} and \(\log n=O_\xi(\log P)\).
+Orthogonality and Parseval now prove \eqref{eq:mix}.
+\end{proof}
+
+For the application, let \((Q_C)_C\) be a POVM with
+\(Q_C\le K_0I/N_C\), and set
+\[
+ H_J=D_C\sum_{C:\Open(J,C)=\msg} Q_C .
+\]
+The fiber contains exactly the \(2^m\) nonce outputs, so uniformity
+and Lemma~\ref{lem:incidence} give
+\begin{equation}\label{eq:moment}
+ \E_J H_J=I,\qquad \E_J(H_J-I)^2\le\lambda^2 K_0 I .
+\end{equation}
+Indeed apply \eqref{eq:mix} to \(f(C)=N_C Q_C e\) on each unit
+vector \(e\). Its mean is \(e\), its nonce average is \(H_Je\),
+and \(N_C\sum_C Q_C^2\le K_0 I\). This argument preserves the
+order of matrix products.
+
+\section{A derived key private against short reports}\label{sec:inner}
+
+Let \(X,Y\) be independent uniform strings of lengths \(n,d\).
+Two local operations sharing entanglement produce classical \(X',Y'\)
+of the same lengths. Retain the right work space \(E_0\) and set
+\[
+ F=\ind_{\{(X,Y)=(X',Y')\}},\qquad
+ K=\codekey(X,Y),\qquad J=\codekey(X',Y').
+\]
+The flag compares the \emph{inputs} to key derivation. In particular
+\(F=0\) includes every collision \(J=K\) on distinct input pairs.
+In the code the right operation here will be the first part of
+a measurement, before the returned ciphertext is generated.
+
+\begin{proposition}[Short reports]\label{prop:inner}
+There is a uniform polynomial-time map \(\codekey\) to \(k\) bits
+with the following properties. For every fixed classical function
+\(f\) of at most \(\lfloor\xi n\rfloor\) output bits, set \(D_f=f(J)\)
+on \(F=0\) and \(D_f\) equal to a constant on \(F=1\). Then
+\begin{equation}\label{eq:inner}
+ \Delta\bigl(\rho_{K F D_f Y Y' E_0},
+       U_k\otimes\rho_{F D_f Y Y' E_0}\bigr)
+ \le \ein=2^{-P^3}.
+\end{equation}
+This holds for each report separately. With \(s=P^{24}\), we also have
+\begin{equation}\label{eq:density}
+ \Pr_X[\codekey(X,y)=k_0]\le 2^{s-k}
+ \qquad\text{for every fixed }y,k_0 .
+\end{equation}
+Finally \(J=\Lin(X',S')\) for an \(s\)-bit \(S'\) computable by
+a deterministic two-party protocol of \(o(m)\) bits.
+\end{proposition}
+
+\subsection{Seeded maps}\label{sec:seeded}
+
+Put \(p=P^4,\ t=p^2,\ s=p^6,\ H=4s\).
+We give a seeded map \(\Ext_j\) with \(s\) seed bits for inputs of
+length at most \(n\) and output length \(j\le n\). A single output
+bit uses two \(t\)-bit field words \((a,u)\) of seed and is
+\(\Tr(uP_w(a))\). The root bound gives collision excess at most
+\(n2^{-t}\).
+
+To reuse seed positions, fix \(g=N\), so \((2t)^{g+1}\ge n\) and
+eventually \(g<2t\). With \(R\) output sets still needed, take the
+first \(\lceil R/2^g\rceil\) distinct graphs of polynomials of degree
+at most \(g\) on a fresh square grid over the field of \emph{order}
+\(2t\), in coefficient order. Each graph specifies \(2t\) positions
+in evaluation-point order. Continuing with the remaining sets uses
+\(O(2^g(1+\log n)t^2)\le s\) positions eventually, by geometric
+decay of \(R\). Ignore spare seed bits. For a set \(S_i\), earlier
+grids are disjoint and two graphs in its grid meet in at most
+\(g\) points. Hence
+\[
+ \sum_{v<i}2^{|S_i\cap S_v|}
+ \le j-R+2^g(\lceil R/2^g\rceil-1)<j .
+\]
+The output consists of the single-bit rule applied on these sets
+in order.
+
+We record the entropy cost of classical information. If a refinement
+of a cq state appends \(q\) classical bits to the conditioning register,
+each new block is bounded by its unsplit block. Appending a uniform
+\(q\)-bit register to the dominating density matrix therefore costs
+at most \(q\) bits of conditional min-entropy.
+
+\begin{lemma}\label{lem:seeded}
+For an independent uniform seed, if the input has conditional
+min-entropy at least \(j+t\) against a register \(B\), then
+\(\Ext_j\) has trace distance at most \(2^{-t/3}\) from uniform
+given \(B\) and the seed.
+\end{lemma}
+
+\begin{proof}
+Replace the output bits by uniform in reverse order. At step \(i\)
+fix the seed outside \(S_i\). Supply the truth table of each earlier
+bit as a function of the seed on its intersection with \(S_i\).
+These tables depend only on the input and the fixed outside positions.
+Their total length is less than \(j\), and they are independent of
+the fresh inside seed. Thus at least \(t\) bits of min-entropy remain.
+The earlier output bits can be recovered from the tables and the seed.
+By \eqref{eq:collision} the cost at this step is at most
+\(\sqrt{2(n+1)2^{-t}}\), including the inside seed. Summing at most
+\(n\) such errors proves the claim for all sufficiently large \(n\).
+\end{proof}
+
+All these maps are binary linear in their input for fixed seed.
+For the last use of \(\Ext_k\) on \(n\) bits, define \(\Lin\) by
+replacing any rank-deficient matrix by the first \(k\) coordinate
+rows. On a uniform input a deficient map is at distance at least
+\(1/2\) from uniform. Since \(k+t\le n\) eventually, the fraction
+of deficient seeds is at most \(2\cdot2^{-t/3}\). Hence \(\Lin\)
+still has error at most \(3\cdot2^{-t/3}\) under the same entropy
+hypothesis. Every map is now onto. Even if \(S=S(X,y)\) depends
+on \(X\), the union of all \(2^s\) preimages of a specified \(k_0\)
+has size at most \(2^s 2^{n-k}\). This proves \eqref{eq:density}
+for a final key of the form \(\Lin(X,S)\).
+
+\subsection{Transferring a seed between laboratories}\label{sec:transfer}
+
+For normalized states let \(\dpur\) be the minimum Euclidean
+distance of unit purifications in a common enlarged space.
+Purifications of a given marginal can be aligned on the purifying
+registers by matching Schmidt vectors. This gives the triangle
+inequality and allows a perturbation of a marginal to be extended
+within the same distance of any prescribed extension. Isometric
+dilations give contraction under channels. We use
+\[
+ \Delta\le\dpur\le\sqrt{2\Delta}.
+\]
+The first bound follows from the pure-state trace distance. For
+the second, take positive square roots \(A,B\) of the two states.
+Testing \(A^2-B^2\) with \(\operatorname{sign}(A-B)\) gives
+\[
+ \norm{A^2-B^2}_1\ge \tr\bigl(|A-B|(A+B)\bigr)
+                    \ge\tr\bigl((A-B)^2\bigr).
+\]
+The last inequality follows on the diagonal in an eigenbasis of
+\(A-B\). Vectorizing \(A,B\) supplies the two purifications. When
+extending a classical marginal we may dephase classical labels
+whenever this preserves the required marginals.
+
+For a classical label \(Z\) held on one side, write \(e(Z\mid B)\)
+for \(\dpur\) from \(U_{|Z|}\otimes\rho_B\) on its marginal with
+the other side \(B\), where \(|Z|\) denotes bit length.
+In a pure implementation we retain redundant local copies of labels
+and send copies coherently in the computational basis. The receiving
+marginal is classical on such a copy because the sender retains a
+duplicate. The block bound above charges at most \(q\) bits of
+min-entropy to a \(q\)-bit transmission from the input holder.
+Operations on the conditioning side, including sending a register
+away, cannot reduce this min-entropy. Local operations preserving a
+label on its own side do not alter its marginal with the opposite
+side. Fixing a transcript of probability \(a\) copied on both sides
+costs at most \(\log(1/a)\) additionally, by restricting to its block
+on the conditioning side and normalizing.
+
+\begin{lemma}[Coherent seed transfer]\label{lem:transfer}
+Just before transmission let \(\lvert\psi\rangle_{A_0 T B_0}\) be
+pure, with marginals denoted by \(\rho\). Alice holds the outgoing
+\(s\)-bit seed copy \(T\) and retains \(A_0\), including a duplicate
+of \(T\). Bob's entire laboratory \(B_0\) contains the input word
+\(W\) and a duplicate. Suppose
+\[
+ \dpur(\rho_{T B_0},U_s\otimes\rho_{B_0})\le u,\qquad
+ \dpur(\rho_{W A_0 T},\omega_{W A_0 T})\le v
+\]
+for a cq state \(\omega\) with \(\hmin(W\mid A_0 T)_\omega\ge j+t\).
+Alice sends \(T\). Bob computes \(D=\Ext_j(W,T)\) coherently into
+a fresh register, keeping \(W,T\). Then
+\begin{equation}\label{eq:transfer}
+ e(D\mid A_0)\le 2u+2v+\ec,\qquad \ec=2^{-t/8}.
+\end{equation}
+The same bound holds with the roles interchanged and for \(\Lin\)
+in its final use.
+\end{lemma}
+
+\begin{proof}
+The retained duplicates make \(T B_0\) classical on \(T\) and
+\(W A_0 T\) classical on \(W\). Copying the seed locally is an
+isometry on Alice's laboratory, so the entropy hypothesis concerns
+her full laboratory before sending. Rename the whole old purifying
+space \(A_0 T\) of \(B_0\) as \(\widetilde A\). A purification of
+\(U_s\otimes\rho_{B_0}\) is
+\[
+ \left(2^{-s/2}\sum_{z\in\bits^s}
+      \lvert z\rangle_T\lvert z\rangle_{\widehat T}\right)
+      \otimes\lvert\psi\rangle_{\widetilde A B_0}.
+\]
+Thus \(W\widetilde A\) has exactly the old \(W A_0 T\) marginal,
+independent of the fresh seed pair. Isometries from \(A_0\) and
+\(\widehat T\widetilde A\) into a common space align the two
+purifications within \(u\). Both commute with Bob's computation on
+\(T B_0\).
+
+In the comparison purification, tracing out Bob's retained \(W,T\)
+and remaining work leaves the strong seeded extraction experiment
+on \(D,\widehat T,\widetilde A\), with the seed exposed through
+\(\widehat T\). Replacing the old cq marginal by \(\omega\) costs
+\(v\) on the output and \(v\) on its uniform product comparison.
+Lemma~\ref{lem:seeded}, allowing for rank repair, costs at most
+\(\sqrt{6\cdot2^{-t/3}}\le\ec\) in \(\dpur\) eventually. Returning
+through the alignment costs at most \(u\) on each of these two
+marginals, proving \eqref{eq:transfer}.
+\end{proof}
+
+We also use a smoothed form of the communication bound. If initially
+\(e(Z\mid\bob)\le u\) and Alice sends at most two \(s\)-bit strings
+with no intervening return, then the new marginal is within \(u\)
+of one with \(\hmin(Z\mid\bob)\ge |Z|-2s\). Defer Bob's local work,
+extend the original uniform comparison to the two messages, and
+dephase the copied labels. The extension keeps the uniform marginal
+before the messages. The block bound applies, and redoing Bob's
+local work preserves the distance.
+
+\subsection{The key map}\label{sec:keymap}
+
+Write \(\pref_j\) for a \(j\)-bit prefix. Over \(\F_{2^p}\) form
+\[
+ x_0=\pref_p X,\qquad y_0=\pref_p Y,\qquad R_0=x_0+y_0,\qquad
+ G_0=(x_0,y_0,P_X(R_0),P_Y(R_0)).
+\]
+Replace each advice bit \(g\) of \(G_0\) by \((g,1-g)\) to obtain
+\(g_1,\ldots,g_{8p}\). The following internal labels, in particular
+\(C_i,W_i\), are local to the extraction and are distinct from the
+ciphertext fields. For \(1\le i\le8p\) the recurrence is
+\begin{equation}\label{eq:key}
+ \begin{aligned}
+ Z_0&=\Ext_H(X,\pref_s Y),\\
+ A_i&=\Ext_s(Y,\pref_s Z_{i-1}),\\
+ C_i&=\Ext_s(Z_{i-1},A_i) \quad\text{when }g_i=1,\\
+ W_i&=\begin{cases}
+      A_i &\text{if }g_i=0,\\
+      \Ext_s(Y,C_i)&\text{if }g_i=1,
+      \end{cases}\\
+ Z_i&=\Ext_H(X,W_i),\\
+ S&=\Ext_s(Y,\pref_s Z_{8p}),\qquad \codekey(X,Y)=\Lin(X,S).
+ \end{aligned}
+\end{equation}
+The primed computation determines \(S'\). Exchanging the prefixes
+and evaluations and then the short arguments in \eqref{eq:key}
+computes \(S'\) with \(O(ps)=o(m)\) bits of deterministic communication.
+One may also send the final \(S'\) within this budget.
+
+\subsection{Proof of the short-report estimate}\label{sec:rounds}
+
+\begin{proof}[Proof of Proposition~\ref{prop:inner}]
+It remains to prove \eqref{eq:inner}. We start with coherent independent
+inputs, redundant input copies and a purification of the shared
+state. The local instruments are isometries retaining the original
+and returned labels. At the end we dephase these labels and discard
+the auxiliary spaces, recovering the required experiment.
+The transmissions below are solely a way of bounding the state after
+the local outputs have been formed. They give the tampering devices
+no communication.
+
+\paragraph{Advice and exceptional transcripts.}
+Exchange local equality flags and both original and primed prefixes
+and evaluations for \(G_0,G'_0\). This costs \(4p+1\) bits each way.
+On \(F=0\) equal advice requires unchanged prefixes. If \(X\ne X'\),
+the difference polynomial for \(X,X'\) must vanish at \(R_0\).
+Before imposing any consistency test on Bob's side, \(Y\) is uniform
+given \(X,X'\) by no-signalling, so \(R_0\) is uniform there.
+The other change has the symmetric bound. Thus the joint mass of
+\(F=0\) and equal advice is at most \(2n\,2^{-p}\).
+We set this mass aside. Transcripts of probability below \(2^{-32p}\)
+cost a further \(2^{8p+2-32p}=2^{2-24p}\) at most.
+
+\paragraph{Initialization on a transcript.}
+Fix candidate values \(\tau\) for the two equality flags, prefixes
+and evaluations, with \(a_\tau=\Pr[\tau]\ge 2^{-32p}\). Each party
+can test its sent strings locally using the incoming strings in
+\(\tau\). We need the marginal after Bob sends \(\pref_sY,\pref_sY'\)
+and Alice forms \(Z_0\) and, when needed, \(Z'_0\).
+
+First run Alice's instrument and expose just her consistency bit
+\(L_\tau\) to Bob's initial laboratory \(B_{\rm in}\), keeping
+\emph{both} outcomes. Tracing out the bit leaves
+\(\rho_{X B_{\rm in}}=U_n\otimes\rho_{B_{\rm in}}\) by no-signalling.
+Thus \(\hmin(X\mid B_{\rm in}L_\tau)\ge n-1\ge H+t\) eventually.
+We have yet to condition on \(\tau\). Take \(V=\pref_sY\) uniform
+and independent, put \(B_*=B_{\rm in}L_\tau V\), and let \(\theta\)
+be the cq marginal of \(Z_0=\Ext_H(X,V)\) and \(B_*\).
+Lemma~\ref{lem:seeded} gives
+\[
+ \Delta(\theta_{Z_0 B_*},U_H\otimes\theta_{B_*})\le 2^{-t/3}.
+\]
+
+On \(B_*\) alone, let \(\mathcal F_\tau\) prepare the suffix of \(Y\)
+coherently, run Bob's controlled instrument, dephase \(\pref_sY'\)
+and accept exactly when \(L_\tau=1\) and Bob's own test passes.
+This trace-nonincreasing map gives the required transcript block.
+Indeed Bob preserves the original prefix and sends a copy to Alice,
+so on this marginal we may dephase \(V\) before his instrument.
+Sending the primed copy likewise dephases the primed prefix. We
+retain any remaining coherence in the suffix.
+
+Both compared states have the same conditioning marginal, so both
+pass with probability \(\tr\mathcal F_\tau(\theta_{B_*})=a_\tau\).
+Only now do we normalize. For
+\(\rho^\tau_{Z_0\bob}=(\mathrm{id}_{Z_0}\otimes\mathcal F_\tau)
+(\theta_{Z_0 B_*})/a_\tau\), contraction on the accepted block gives
+\[
+ \Delta(\rho^\tau_{Z_0\bob},U_H\otimes\rho^\tau_{\bob})
+ \le \frac{2^{-t/3}}{a_\tau}\le 2^{32p-t/3}.
+\]
+Hence \(e(Z_0\mid\bob)\le\sqrt{2\cdot 2^{32p-t/3}}\le\ec\)
+eventually. Uniformity of \(V\) was used only before conditioning.
+
+\paragraph{The two branches of a round.}
+On \(F=0\) let \(i_*\) be the first position with
+\((g_{i_*},g'_{i_*})=(1,0)\). Doubling guarantees its existence.
+At round entry write \(Z,Z'\) for the old values and
+\(u=e(Z\mid\bob)\). Alice sends \(\pref_s Z\), and Bob forms \(A_i\).
+
+\emph{If \(g_i=0\), Bob sets \(W_i=A_i\) locally and keeps it private
+until the scheduled transmission of \(W_i\). He does not send \(A_i\)
+to Alice as an intermediate value. Alice neither forms nor sends
+\(C_i\).} This is the direct assignment in \eqref{eq:key}. If
+\(g_i=1\), Alice may also send \(\pref_s Z'\) just after \(A_i\)
+is formed. Only in this branch does Bob return \(A_i\) for Alice
+to compute \(C_i\). Alice then sends \(C_i\) and Bob computes \(W_i\),
+with the primed interleaving specified below.
+
+We can now bound the fresh values \emph{before} the scheduled send
+of \(W_i\). The first prefix gives \(e(A_i\mid\alice)\le 2u+\ec\)
+by \eqref{eq:transfer}. This already bounds \(e(W_i\mid\alice)\)
+on a zero bit. On a one bit the optional prefix travels away from
+Alice. At most two prefixes have traveled from Alice without an
+intervening return, so the smooth bound on \(Z\) against Bob is
+\(H-2s\ge s+t\) within distance \(u\). Two applications of
+\eqref{eq:transfer} give
+\[
+ \begin{aligned}
+ e(C_i\mid\bob)&\le 2(2u+\ec)+2u+\ec=6u+3\ec,\\
+ e(W_i\mid\alice)&\le 2(6u+3\ec)+\ec=12u+7\ec .
+ \end{aligned}
+\]
+The second upper bound thus works in both branches. The entropy
+budgets for \(X,Y\) used here and below are checked at the end.
+
+\paragraph{Order of the primed transmissions.}
+The point of the separating position is that Bob can form \(W'_{i_*}\)
+from a prefix alone. There are three orders on \(F=0\).
+
+\emph{Before separation}, form \(W_i\) first. Alice then sends the
+entire old \(Z'\), enabling Bob to form \(W'_i\). Bob sends \(W_i\),
+Alice forms \(Z_i\), and only then does Bob send \(W'_i\) for her to
+form \(Z'_i\). The first extra transmission is away from Alice while
+\(W_i\) must be fresh against her. The last is away from Bob after
+the bound on \(Z_i\) has been obtained.
+
+\emph{At separation}, Alice sends the optional primed prefix.
+Just after \(C_i\) is formed, Bob sends \(W'_i\) using that prefix
+and the primed zero bit, before receiving \(C_i\). This preserves
+the bound on \(C_i\) against Bob. Once Bob has formed \(W_i\), Alice
+computes and sends \(Z'_i\) before receiving \(W_i\), preserving the
+bound on \(W_i\) against her. She then forms \(Z_i\) with \(Z'_i\)
+already at Bob.
+
+\emph{After separation}, Bob has old \(Z'\) and sends \(W'_i\)
+at the start. This preserves the entering bound against Bob.
+As at separation, Alice sends the new \(Z'_i\) after \(W_i\)
+has been formed and before receiving it. This order also applies
+when the honest bit is zero.
+
+On \(F=1\) we omit the primed extraction. In all cases the transfer
+of \(W_i\) for extraction from \(X\) gives
+\[
+ e(Z_i\mid\bob)\le 24u+15\ec .
+\]
+In particular the successive errors are at most \(40^i\ec\).
+
+\paragraph{The report and final extraction.}
+On \(F=0\), Bob has the last \(Z'\) and sends \(S'\).
+Alice sends the honest final prefix and Bob forms \(S\) with error
+at most twice the last \(Z\) error plus \(\ec\). Alice sends
+\(f(\Lin(X',S'))\) \emph{before receiving \(S\)}. This transmission
+is away from her, so the bound on \(S\) against her persists.
+She then forms \(K\) with error at most four times the last \(Z\)
+error plus \(3\ec\). On \(F=1\) the report is constant.
+
+Including conditioning, a bound on the loss for either original
+input before the report is
+\[
+ 4p+1+32p+2s+8p(12s)+3s=O(ps)=O(P^{28})=o(d).
+\]
+It covers even the full \(4s\)-bit primed words. Both original
+sources therefore retain enough entropy for every short extraction.
+The final loss for \(X\) is at most \(\lfloor\xi n\rfloor+O(ps)\).
+Writing \(\delta_\ell=\ell-(1-2\xi)n\in[0,1)\), we have
+\[
+ n-\xi n-k-t=\xi n-\delta_\ell-7m-Db-t
+\]
+which dominates \(O(ps)\) by \eqref{eq:rows}. This verifies the last
+seeded hypothesis. Averaging the trace distances over transcripts
+and discarding the analysis registers proves \eqref{eq:inner}, since
+\[
+ 2n\,2^{-p}+2^{2-24p}+7\cdot40^{8p}2^{-t/8}\le 2^{-P^3}
+\]
+eventually. The marginal of the report and right laboratory is the
+original one in both sides of the comparison.
+\end{proof}
+
+\section{The code and a reference experiment}\label{sec:simulation}
+
+\subsection{Encoding, decoding and cost}\label{sec:algorithm}
+
+Given \(\msg\), the encoder samples independent uniform \(X,Y,R\)
+of lengths \(n,d,m\). It parses \(K=\codekey(X,Y)\) from
+\eqref{eq:key} as the base key, shift and masks of
+Section~\ref{sec:outer}. It computes \(x\) by \eqref{eq:base},
+then the extra tags by \eqref{eq:extra}, and stores
+\[
+ \bigl(X,\ (Y,C,0^{n-d-\ell_C})\bigr).
+\]
+The decoder ignores the returned padding, recomputes \(\codekey\)
+on the two input fields and applies \(\Open\) to that key and the
+returned ciphertext. The following lengths distinguish stored data
+from values recomputed inside the decoder.
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Location & Fields & Bit lengths \\
+\midrule
+Left state & \(X\) & \(n\)\\
+Right state & \(Y\) & \(d\)\\
+ & \(R,W,T_{\mathrm{base}}\) & \(m,\ell,m\)\\
+ & Extra tags and padding & \(Db,\ n-d-\ell_C\)\\
+\midrule
+Recomputed key & \(\pad,u,v,j,h,\base\) & \(\ell+5m\)\\
+ & Shift and masks & \(2m,\ Db\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+By \eqref{eq:rows}, \(n-d-\ell_C=2\xi n-\delta_\ell-d-2m-Db\)
+is eventually positive and the base key fits in \(n_0\) bits.
+Every equation holds for every honest coin string, including zero
+field elements, and \(W+\pad+G(R)=\msg\). This proves perfect
+correctness using exactly \(n+d+m\) fair bits.
+
+For fixed rational \(\xi\) the constants \(L,N\) are computable.
+The grids, lists, degrees, number of rounds and strings have
+polynomial size in \(n\). The arithmetic of Section~\ref{sec:parameters},
+polynomial evaluation, generation of the first graph coefficients,
+and binary elimination for rank repair all take polynomial bit time.
+The tree rows can be generated on demand. At small lengths where a
+size, integrality or grid requirement fails one may simply store the
+payload in the left string and fill unused bits with zeros. Only
+sufficiently large lengths enter Theorem~\ref{thm:main}.
+
+\subsection{The simulator and the first instrument}\label{sec:instrument}
+
+Fix the two operations and their shared state. Include the initial
+fixed padding in the right operation and discard returned padding.
+With probability \(\zeta=2^{-d}\) replace that operation by the
+output of a uniform \(Y'\) and a fixed ciphertext. This mixture
+changes each real decoded law by at most \(\zeta\). We use the mixed
+operation until the last step of the proof.
+
+The simulator samples independent uniform \(X,Y,C\), applies the
+given left and mixed right operations, and obtains \(X',Y',C'\).
+It outputs a symbol with law \(Q\) according to the following rule.
+\[
+ \begin{cases}
+ \same & F=1,\ C'=C,\\
+ \bot & F=1,\ C'\ne C,\\
+ \Open(J,C') & F=0 .
+ \end{cases}
+\]
+Here \(F\) is the input equality flag of Section~\ref{sec:inner}
+and \(J=\codekey(X',Y')\). The last case applies even if \(J=K\).
+This sampling rule is independent of the payload. We will compare
+probabilities for arbitrary sets of messages. Complements then handle
+events containing rejection.
+
+For fixed \(y,C\), let \(B^{y,C}_{y',o}\) be the right effects,
+where \(o=(x',\mathbf t')=C'\). Define
+\[
+ \begin{aligned}
+ G^y_{y'}&=\E_C\sum_o B^{y,C}_{y',o}\ \ge 2^{-2d}I,\\
+ R^{y,y'}_{C,o}
+ &=N_C^{-1}(G^y_{y'})^{-1/2} B^{y,C}_{y',o}(G^y_{y'})^{-1/2}.
+ \end{aligned}
+\]
+The mixture gives the lower bound. At each \(y\), the \(G^y_{y'}\)
+sum to \(I\). At fixed \(y,y'\), the \(R_{C,o}\) sum to \(I\) over
+\(C,o\) and satisfy \(\sum_o R_{C,o}\le 2^{2d}I/N_C\).
+In the reference experiment the right laboratory can first use
+the instrument with Kraus operators \(\sqrt{G^y_{y'}}\), then measure
+\(R\). Indeed
+\[
+ \sqrt{G^y_{y'}}\,R^{y,y'}_{C,o}\sqrt{G^y_{y'}}
+ =B^{y,C}_{y',o}/N_C ,
+\]
+also when paired with every left effect on an entangled state.
+
+Let \(B\) denote the retained right system just after this instrument,
+including \(Y,Y'\). Since only \(Y\) enters the first instrument,
+\eqref{eq:inner} applies to the state of \(K,F,D_f,B\) at that point.
+The real mixed experiment for payload \(\msg\) is recovered exactly
+by weighting each second outcome by
+\[
+ w_K(C)=D_C\ind_{\{\Open(K,C)=\msg\}} .
+\]
+The \(N_C\) uniform possibilities for \(C\) reduce to the \(2^m\)
+distinct equiprobable nonce choices. The global masses before and
+after weighting are both one. Directly multiplying a trace-distance
+error by \(D_C\) would be too costly. As in the selection argument
+of~\cite{Boddu}, the useful quantity is a bounded deficit. We derive
+the amplitude estimate we need from the second moment in
+\eqref{eq:moment} and the mass on the relevant input state.
+
+\subsection{Normalization and unchanged inputs}\label{sec:normalization}
+
+Consider any second POVM with \(C\)-marginals \(Q_C\le K_0 I/N_C\),
+possibly including a dummy outcome. Keep the classical \(y,y'\) blocks
+and let \(H_K=\sum_C w_K(C)Q_C\), as in \eqref{eq:moment}. For a
+state with classical key \(K\), expressions involving \(H_K\) act
+blockwise in \(K\).
+
+\begin{lemma}\label{lem:normalize}
+Let \(\mu\) be a substate of mass at most one with
+\(\norm{\mu_{KB}-U_k\otimes\mu_B}_1\le 2\ein\).
+If \(\abs{\tr\mu(H_K-I)}\le e\), then
+\begin{equation}\label{eq:norm}
+ \tr\mu(\sqrt{H_K}-I)^2\le e+4\ein+2\lambda\sqrt{K_0}.
+\end{equation}
+For small right side, using normalized weighted effects on the
+original state costs at most three times the square root of this
+bound on any event. This normalization statement allows additional
+classical spectator labels in \(\mu\).
+\end{lemma}
+
+\begin{proof}
+The deficit \((I-H_K)_+\) is a positive contraction, so comparison
+with the independent uniform key, followed by Cauchy--Schwarz and
+\eqref{eq:moment}, gives
+\[
+ \tr\mu(I-H_K)_+\le 2\ein+\lambda\sqrt{K_0}.
+\]
+The scalar inequality \((\sqrt x-1)^2\le |x-1|\) and
+\(|H_K-I|=H_K-I+2(I-H_K)_+\) prove \eqref{eq:norm}.
+
+For every weighted effect \(M_*\) use \(H_K^{-1/2}M_*H_K^{-1/2}\)
+on the support of \(H_K\) and choose a fixed POVM completion on
+the kernel. Each \(M_*\) vanishes on the kernel since \(0\le M_*\le H_K\).
+The original weighted probabilities are exactly these normalized
+measurements on a purification transformed by \(\sqrt{H_K}\).
+The difference from the original purification has squared norm
+given by the left side of \eqref{eq:norm}. After a tested contraction
+the difference of squared norms is at most this distance times the
+sum of the norms, which is at most three for the stated errors.
+Only \(K,B\) enter the total operator, so the same argument permits
+the spectator labels.
+\end{proof}
+
+With an independent uniform key the weighted mass equals the original
+mass on every \(B\) input by \eqref{eq:moment}. This holds also for
+a substate obtained by earlier contractions independent of \(K\).
+Thus one can use the lemma with \(e=\ein=0\) in this comparison.
+After undoing normalization, forgetting \(K\) gives the unweighted
+law exactly for tests independent of \(K\), since \(\E_Kw_K(C)=1\)
+for each \(C\).
+
+For the full \(R\) the mass equality is global. We normalize on the
+\emph{whole} state before testing \(F=1\). Applying \eqref{eq:inner}
+with constant report, then undoing normalization on the independent
+state, costs \(2^{-\Omega(P^3)}\) in total. The transfer uses only
+\(K,F,Y,Y',E_0\) and the continuation on these registers. The
+classical event on \(F=1\) reads only
+\[
+ K,\ F,\ Y,\ Y',\ C,\ C'.
+\]
+Equation~\eqref{eq:inner} gives no independence from \(X\) or the
+left work space. We never assume mass equality separately on \(F=1\).
+
+In the ideal experiment the fresh uniform key is tensored with
+the retained state before selection. This remains valid if we first
+extend the key-free state and then tensor it with the fresh key.
+After undoing normalization, the continuation producing \(C,C'\)
+uses no key. Thus at fixed \(\msg\) the weight \(w_K(C)\) gives
+exactly the posterior of Lemma~\ref{lem:posterior} even given
+\(F=1,Y,Y',C,C'\). Forgetting the key leaves the reference law
+unchanged. When \(C'=C\), correctness gives the payload. When
+\(C'\ne C\), the total accepted mass is at most \(\beta\) by
+\eqref{eq:beta}. Thus on \(F=1\) the simulator's rule after copy
+replacement is accurate up to the normalization and transfer costs
+and \(\beta\).
+
+\subsection{A spectral cut on returned base ciphertexts}\label{sec:cut}
+
+For the \(F=0\) comparison, the returned base ciphertext may be
+concentrated in some quantum directions. We cut the \emph{averaged}
+base effect. At each \(y,y'\), define
+\[
+ B_{x'}=\sum_{C,\mathbf t'}R_{C,(x',\mathbf t')},\qquad
+ \Pi_{x'}=\ind_{(2^{-r},\infty)}(B_{x'}),\qquad
+ \bar\Pi_{x'}=I-\Pi_{x'} .
+\]
+Then \(\sum_{x'}\Pi_{x'}\le 2^rI\).
+For a real outcome \(o=(x',\mathbf t')\) put
+\[
+ R^\circ_{C,o}=\bar\Pi_{x'}R_{C,o}\bar\Pi_{x'},\qquad
+ B^\circ_o=\sum_C R^\circ_{C,o}.
+\]
+Each returned base marginal is at most \(2^{-r}I\) and the total
+is at most \(I\), since \(\bar\Pi_{x'}\) commutes with \(B_{x'}\).
+Complete this family by the effect
+\((I-\sum_o B^\circ_o)/N_C\) on a dummy \(\dummy\) at each \(C\).
+The \(C\)-marginals of the completion have cap \(K_0 I/N_C\) with
+\[
+ K_0=\capH\coloneqq 1+2^{2d}(2+2^{r+1}).
+\]
+Indeed \((I-\Pi)A(I-\Pi)\le 2A+2\Pi A\Pi\) for \(A\ge0\).
+At fixed \(C\), the first terms sum to at most \(2\cdot2^{2d}I/N_C\).
+For the second terms first sum at fixed \(x'\), apply the same
+uncut marginal bound, then sum the \(\Pi_{x'}\). The dummy adds
+at most \(I/N_C\). The cap at fixed input \(C\) and the cap at
+fixed returned base \(x'\) control different sums.
+
+\paragraph{The signed contribution.}
+We compare \(R-R^\circ\) on real outcomes directly for any event
+of accepted messages on \(F=0\). We need the following consequence
+of \eqref{eq:mix} and \eqref{eq:density}. At fixed \(y\), if a
+test of \(X,C\) factors as \(\ip{a_X}{b_C}\), then
+\begin{equation}\label{eq:factor}
+ \left|\E_X\E_C (w_K(C)-1)\ip{a_X}{b_C}\right|
+ \le 2^{s/2}\lambda
+       \bigl(\E_X\norm{a_X}^2\,\E_C\norm{b_C}^2\bigr)^{1/2}.
+\end{equation}
+In fact the inner average pairs \(a_X\) with
+\(Tb(K)-\E_C b_C\), where \(K=\codekey(X,y)\).
+Its latter vector has mean square at most
+\(2^s\lambda^2\E_C\norm{b_C}^2\) by the two cited bounds, so
+Cauchy--Schwarz in \(X\) proves the estimate.
+
+Fix \(y,y'\) and the unnormalized shared vector \(\psi\) after the
+first instrument, before the left measurement, purifying if needed.
+In the reference calculation this vector is independent of \(X,C\).
+Consider one transcript of the deterministic protocol computing
+\(S'\) on \(X',Y'\), including the equality flags and restricting
+to \(F=0\). Send \(S'\) itself at the end, so the transcript fixes
+it. The bit length \(q=O(ps)\) remains \(o(m)\).
+With all received strings fixed, transcript consistency is a local
+predicate on each side. Its indicators enter the sum without any
+division by a transcript probability. In particular no independence
+conditional on a transcript is needed.
+
+On that transcript \(J\) is a known function of \(X'\). Let
+\(A^X_{x',\mathbf t'}\) sum the left effects consistent with the
+transcript for which \((x',\mathbf t')\) decrypts under \(J\) into
+the tested set. A failed right predicate gives zero contribution.
+For each \(x'\),
+\[
+ \sum_{\mathbf t'} A^X_{x',\mathbf t'}\le I ,
+\]
+since at a fixed \(J,x'\) at most one vector of extra tags is valid.
+Thus the whole set of messages costs no factor for its size or the
+number of tag vectors.
+
+Write \(U=U_{C,o}=N_C R_{C,o}\) and \(\Pi=\Pi_{x'}\).
+The scaled difference is \(\Pi U+U\Pi-\Pi U\Pi\).
+For \(\Pi U\) use the stacked vectors indexed by \(o\) with entries
+\[
+ (A^X_{x',\mathbf t'}\otimes\Pi_{x'})\psi,\qquad
+ (I\otimes U_{C,o})\psi .
+\]
+Their squared norms are at most \(2^r\norm{\psi}^2\) and
+\(2^{4d}\norm{\psi}^2\), respectively. For the first use
+\((A^X_{x',\mathbf t'})^2\le A^X_{x',\mathbf t'}\), then the two
+sum bounds. For the second use \(U^2\le 2^{2d}U\) and
+\(\sum_o U_{C,o}\le2^{2d}I\). The \(U\Pi\) term is the conjugate.
+For \(\Pi U\Pi\) replace \(U\) by \(U\Pi\) on the right. Summing
+\(U^2\) first at each base, sandwiching by its own \(\Pi\) and then
+summing over bases increases the second bound by at most \(2^r\).
+Equation~\eqref{eq:factor} therefore bounds the discrepancy for all
+three terms by
+\[
+ 3\cdot2^{s/2+r+2d}\lambda\norm{\psi}^2
+\]
+per transcript. The squared norms of the first-instrument vectors
+sum to one at each \(y\), and there are at most \(2^q\) transcripts.
+Averaging over \(y\) gives total error \(2^{-\Omega(m)}\).
+The separate terms may have signs or phases. Only their discrepancy
+has been charged.
+
+\paragraph{Mass for the completed measurement.}
+For \(R^\circ\) with its dummy, the mass condition on \(F=0\) needs
+its own argument. At fixed \(y,y'\), take the left flag effect,
+a contraction depending on \(X\), and on the right the total
+completed effect at \(C\) multiplied by \(N_C\), of norm at most
+\(\capH\). Applying these on the two sides of \(\psi\) gives a
+factorization in \eqref{eq:factor}. Summing and averaging yields
+\(e\le 2^{s/2}\lambda\capH\). The constant-report instance of
+\eqref{eq:inner} restricts to this flag block in trace norm.
+Consequently Lemma~\ref{lem:normalize} permits the normalized
+weighted measurement on \(F=0\) at cost \(2^{-\Omega(P^3)}\).
+The dummy contributes to normalization and never counts toward an
+accepted event.
+
+\section{Comparing a decoded event from short reports}\label{sec:compare}
+
+On \(F=0\), let \(\mu_{K,J}\) be the positive blocks on \(B\) before
+the second measurement, including their probabilities. Their total
+mass is at most one. Set
+\[
+ \rho_J=\sum_K\mu_{K,J},\qquad \sigma_{K,J}=2^{-k}\rho_J.
+\]
+For each allowed report \(f\), equation~\eqref{eq:inner} gives
+\[
+ \sum_{K,z}\left\|\sum_{J:f(J)=z}(\mu_{K,J}-\sigma_{K,J})\right\|_1
+ \le 2\ein .
+\]
+The sum over \(J\) is \emph{inside} the norm. The proof below will
+only transfer effects that act on these grouped states.
+
+Let \(N_{K,o}\) denote the normalized weighted measurement for the
+completed \(R^\circ\), forgetting \(C\), and let \(B_o\) be the
+corresponding unweighted POVM, including the dummy. The subscript
+on \(B_o\) distinguishes an effect from the laboratory \(B\).
+For every real base \(x'\),
+\begin{equation}\label{eq:basecap}
+ \sum_{\mathbf t'} B_{(x',\mathbf t')}\le 2^{-r}I .
+\end{equation}
+On an independent uniform \(K\), with any input to \(B\), forgetting
+\(K\) after \(N\) gives event probabilities within
+\(\eout=3\sqrt{2\lambda\sqrt{\capH}}=2^{-\Omega(m)}\)
+of those from \(B_o\), by Section~\ref{sec:normalization}.
+This holds after any preceding contractions independent of \(K\)
+for tests independent of \(K\). For disjoint inputs with total mass
+at most one, apply the estimate to each normalized input and multiply
+by its mass to incur a single \(\eout\).
+
+\begin{proposition}\label{prop:compare}
+Let \(H(J,o)\in\{0,1\}\) vanish on the dummy and whenever \(V(J,o)=0\).
+Then
+\begin{equation}\label{eq:compare}
+ \left|\sum_{K,J,o}H(J,o)\tr(N_{K,o}\mu_{K,J})
+       -\sum_{J,o}H(J,o)\tr(B_o\rho_J)\right|
+ \le 2^{-\Omega(P)} .
+\end{equation}
+\end{proposition}
+
+In particular \(H\) may test membership in any set of decoded
+messages. The problem is that this test itself can depend on the
+entire \(J\). We first bound the success of a single equation,
+then show how to use short reports to control all the amplitudes
+on which the entire label is unavailable.
+
+\subsection{One equation on a light seed}\label{sec:equation}
+
+\begin{lemma}\label{lem:onetag}
+For a fixed index \(i\), let \(D_{z,c}\) be positive blocks on a
+\(q_0\)-dimensional subspace of \(B\), of total trace at most one.
+Suppose, for each \(m\)-bit seed \(z\), that its \(b\)-bit masks
+satisfy
+\[
+ \sum_c D_{z,c}\le 2^{-m+\gamma m}I/q_0 .
+\]
+The joint probability under \(B_o\) of a real outcome satisfying
+\(t'_i=c+E(x',z)\) is at most
+\begin{equation}\label{eq:tag}
+ \etag=2^{-b}+2^{\gamma m}
+       \sqrt{2^b\bigl(2^{b-r}+2n\,2^{-m/2}\bigr)}
+ \le 2^{-\Omega(b)} .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Compress \(B_o\) to the subspace and use a maximally entangled
+purification of \(I/q_0\) there. Measuring one half and keeping
+\(x',t'_i\), omitting the dummy, leaves blocks on the other half
+equal to the corresponding transposed effects divided by \(q_0\).
+By \eqref{eq:basecap} each block is at most \(2^{-r}I/q_0\).
+Appending an independent uniform \(b\)-bit register to the witness
+gives min-entropy at least \(r-b\) for \(x'\) given the purifying
+half and \(t'_i\).
+
+Apply \eqref{eq:collision} to \(E(x',z)\) with fresh uniform \(z\).
+For each such \(z\) the effects
+\(L_{z,c}=q_0 2^{m-\gamma m}D_{z,c}^{\mathsf T}\)
+form a sub-POVM on the purifying half. Measuring them and rescaling
+the probabilities by \(2^{\gamma m}\) reproduces the desired
+ensemble. Indeed, writing \(\Phi\) for the unit entangled vector,
+\[
+ 2^{\gamma m}2^{-m}\langle\Phi|L_{z,c}\otimes B_o|\Phi\rangle
+ =\tr(D_{z,c}B_o).
+\]
+With the extracted value replaced by an independent uniform word,
+success has mass at most \(2^{-b}\), since the rescaled mass of real
+outcomes is at most one and its selection ignores that word.
+The trace error in \eqref{eq:collision} is multiplied by
+\(2^{\gamma m}\), giving \eqref{eq:tag} with room to spare.
+This calculation allows arbitrary correlation between seed and mask.
+The maximally entangled vector represents the auxiliary ensemble
+and imposes no restriction on the tampering state.
+\end{proof}
+
+\subsection{Spectral bands and successive cuts}\label{sec:bands}
+
+Supply the \(2m\)-bit shift of \(J\) in every report. Equivalently
+we may attach a classical copy of that shift to \(B\) in both states
+and extend the effects by the identity on this copy. Write
+\(R=\sum_J\rho_J\) on this enlarged space. Split its positive
+spectrum into bands \((2^{-i-1},2^{-i}]\), \(i\ge0\), subdividing
+each band by the classical shift. The kernel has zero input mass.
+For a piece with projection \(U\), mass \(a=\tr(UR)>0\), and
+dimension \(q_0\), put
+\begin{equation}\label{eq:piece}
+ A_J=U\rho_J U/a .
+\end{equation}
+The eigenvalue ratio gives \(\sum_J A_J\le 2I/q_0\).
+Let \(P_J\) in this piece be the spectral projector of \(A_J\)
+above \(2^{-\alpha n}/q_0\). Since \(P_J\le q_0 2^{\alpha n} A_J\),
+\[
+ \sum_J P_J\le 2^{1+\alpha n}I.
+\]
+We use the same notation for the direct sums over pieces, taking zero
+off the appropriate shift and support. We retain the \(P_J\) amplitude
+for comparison in Section~\ref{sec:retained}.
+
+In a piece start with the blocks \((I-P_J)A_J(I-P_J)\).
+Each is at most \(2^{-\alpha n}I/q_0\) and their sum is at most
+\(2I/q_0\). At a stage when remaining trace is at least \(2^{-P}\),
+sum the current blocks over the \(Db\) mask bits at a fixed base
+key \(w\). The resulting block is at most
+\[
+ 2^{Db-\alpha n}I/q_0\le 2^{-d_0 n_0}I/q_0 ,
+\]
+since \(Db=o(n)\) and \(d_0n_0\le\alpha n/4\) eventually.
+The shift is fixed on the piece. Thus Lemma~\ref{lem:tree}
+applies to the base-key ensemble including the shifts of
+\eqref{eq:extra}.
+
+Choose the row given by that lemma. In each seed bin \(z\) let
+\(Q_z\) be the spectral projection of the current bin sum onto
+eigenvalues at most \eqref{eq:light}. Remove the amplitude with
+\(Q_z\), continuing with \(I-Q_z\) on each corresponding key.
+The individual norm cap persists by contraction. The sum of the
+blocks decreases in positive order, since the common projection
+commutes with the current sum in its bin. We need no such order
+between successive individual blocks. The trace falls by at least
+the fraction \(\theta=\eta_0^{L+1}\).
+On the removed part, grouping by seed and corresponding mask gives
+the hypothesis of Lemma~\ref{lem:onetag}, since its bin sum is
+exactly the light spectral part.
+
+Stop when the trace is less than \(2^{-P}\) or after \(P\) stages,
+padding unused stages by zero removal. The remaining trace is at most
+\begin{equation}\label{eq:tail}
+ \etail=2^{-P}+(1-\eta_0^{L+1})^P=2^{-\Omega_\xi(P)}.
+\end{equation}
+The ordered list of indices, or \emph{schedule}, is determined
+by the piece and the initial \(\rho_J\)'s. At each step the choice
+is common to all keys in the piece. There are at most \((D+1)^P\)
+padded schedules.
+
+For a column in the piece and a fixed \(J\), write \(Q_j\) for
+the projection selected by the seed at step \(j\). Define
+\(L_0=I-P_J\) and \(L_j=(I-Q_j)L_{j-1}\). Telescoping gives
+\begin{equation}\label{eq:telescope}
+ I=P_J+\sum_{j=1}^P Q_jL_{j-1}+L_P .
+\end{equation}
+This is an identity of amplitudes. A final event effect can cause
+interference between the summands. We will bound their norms after
+that effect and add the norms before squaring.
+
+\subsection{Coherent recovery from one hash}\label{sec:recovery}
+
+A label-dependent \(P_J\) cannot be applied directly using a short
+report. Instead choose a uniform binary linear hash \(f\) to
+\(h_0=\lceil4\alpha n\rceil\) bits. For distinct labels the collision
+probability is \(2^{-h_0}\). Only the analysis uses this randomness.
+For a supplied hash value \(z\), define
+\[
+ \begin{aligned}
+ S_z&=\sum_{l:f(l)=z}P_l,\qquad \tau=2^{-\alpha n},\\
+ F_l&=P_l(S_z+\tau I)^{-1/2}\quad(f(l)=z),\\
+ M_z&=\sum_l F_l^*F_l=S_z(S_z+\tau I)^{-1}.
+ \end{aligned}
+\]
+Use zero for absent labels. The map with output components \(F_l\)
+is a contraction into the orthogonal sum indexed by \(l\).
+
+\begin{lemma}\label{lem:hash}
+For every \(J\) and every vector \(e\), with \(z=f(J)\),
+\begin{equation}\label{eq:coherenthash}
+ \begin{aligned}
+ \E_f\sum_l\norm{F_l e-\ind_{\{l=J\}}P_Je}^2
+   &\le \ehash\norm{e}^2,\\
+ \E_f\norm{(M_z-P_J)e}^2 &\le \ehash\norm{e}^2 ,
+ \end{aligned}
+\end{equation}
+where \(\ehash=4(\tau+c_0+c_0/\tau)=2^{-\Omega(\alpha n)}\)
+and \(c_0=2^{1+\alpha n-h_0}\).
+\end{lemma}
+
+\begin{proof}
+The positive collision operator \(C_f=S_z-P_J\) has
+\(\E_f C_f\le c_0 I\) by the sum bound on \(P_l\).
+On \(P_J^\perp\), \(M_z\le S_z/\tau\) shows that the expected
+squared output norm is at most \(c_0/\tau\) times the squared
+input norm. On a unit \(e\) in the range of \(P_J\), the inner
+product with the desired labeled output satisfies
+\[
+ \ip{e}{F_Je}=\ip{e}{(S_z+\tau I)^{-1/2}e}
+ \ge (1+\tau+\ip{e}{C_fe})^{-1/2}
+\]
+by scalar Jensen in the spectral measure of \(S_z\).
+Its expected deficit from one is at most \((\tau+c_0)/2\).
+Both output norms are at most one, giving expected squared error
+at most \(\tau+c_0\) there.
+
+For the second inequality, inverse order for positive matrices gives
+\[
+ M_z=I-\tau(S_z+\tau I)^{-1}\ge P_J/(1+\tau).
+\]
+On the range use \((I-M_z)^2\le I-M_z\), giving squared error at
+most \(\tau\) on a unit vector. On the complement \(M_z^2\le M_z\)
+gives expected error at most \(c_0/\tau\).
+Splitting any vector into its range and complement parts and applying
+the squared triangle inequality proves both bounds. No commutation
+between different \(P_l\)'s is needed.
+\end{proof}
+
+\subsection{Transferring the removed amplitudes}\label{sec:removal}
+
+Fix a hash and one padded schedule \(\mathcal S\).
+The single report used for it is the function on \emph{all} \(J\)
+given by
+\[
+ r_{\mathcal S}(J)=
+ \bigl(\shift(J), f(J), (z_i(J),c_i(J))_{i\text{ in }\mathcal S}\bigr),
+\]
+with zeros at unused positions. The length is bounded by
+\[
+ 2m+h_0+P(m+b)\le \lfloor\xi n\rfloor ,
+\]
+since \(4\alpha=0.04\xi\) and \(P^{101}=o(n)\).
+The schedule is fixed in the definition of the function. We never
+condition the short-report estimate on a list chosen after observing
+the particular key.
+
+For one removed term of \eqref{eq:telescope}, first measure the
+pieces \eqref{eq:piece}, retaining their labels locally, and keep
+the pieces with this schedule. Replace \(I-P_J\) by \(I-M_{f(J)}\).
+The earlier complementary projections and the current projection are
+then contractions determined by the piece and the report. On a real
+outcome of \(N\), test only the equation for the current row.
+For the remainder, test its entire norm without requiring acceptance.
+These probabilities are effects on \(K,r_{\mathcal S}(J),B\).
+In particular the projections can be precomputed from the fixed
+ensemble, with no efficiency requirement.
+
+By \eqref{eq:inner} each such effect transfers from \(\mu\) to
+\(\sigma\) at cost \(2\ein\) for this schedule. On \(\sigma\), the
+preliminary operations and the relaxed test are independent of \(K\),
+so we may use \(B_o\) at cost \(\eout\). The total cost per step
+over schedules is at most
+\[
+ \esch=(D+1)^P(2\ein+\eout)=2^{-\Omega(P^3)}.
+\]
+This counts schedules, regardless of the number of nonempty bands.
+
+On either side the replacement of \(I-P_J\) by \(I-M_{f(J)}\)
+changes the probabilities summed over the separate pieces by at
+most \(2\sqrt{\ehash}\) on averaging the hash. Indeed, apply the
+second part of \eqref{eq:coherenthash} to the input amplitude columns
+in all the pieces. The schedules were fixed before the hash and each
+piece appears once. Their total squared input norm is at most one.
+Contraction and Cauchy--Schwarz bound the difference of squared
+norms by twice the square root of the summed mean squared error.
+Thus this cost is paid once on each side of the comparison.
+
+For the original removed term the true event \(H(J,o)\) implies
+the tested equation. In the unweighted experiment the direct bound
+on that equation is \(\etag\) by Lemma~\ref{lem:onetag}, multiplying
+each piece estimate back by its mass \(a\) and summing. Consequently
+the sum of squared norms over measured pieces for a step after the
+actual accepted test is at most
+\begin{equation}\label{eq:removed}
+ \etag+\esch+4\sqrt{\ehash}.
+\end{equation}
+For the remainder replace \(\etag\) by \(\etail\), using
+\eqref{eq:tail}. The unweighted reference already has the direct
+bounds \(\etag,\etail\). Only the relaxed test has crossed from
+\(\mu\) to \(\sigma\) on these terms.
+
+\subsection{Restoring coherence between bands}\label{sec:coherence}
+
+A bound obtained by measuring the bands need not apply to their
+coherent sum. For instance, dephasing \(|+\rangle\) in the standard
+basis changes the success probability of the \(|+\rangle\) test
+from one to one half. Here nearby bands can interfere, but each
+band has few nearby neighbors. Distant bands have small cross terms
+for a different reason, given by their relative eigenvalue scales.
+
+Shifts are already classical. At one step take a block \(A=\mu_{K,J}\)
+or \(A=2^{-k}\rho_J\) in the unweighted comparison.
+Use the columns of \(\sqrt A\) as amplitudes and separate direct-sum
+coordinates for the pairs \(K,J\). Let \(U_i\) be the band projections
+at the given shift, \(T_i\) the contractions for this term within
+the bands, and \(V_*\) the final tested effect. They may depend on
+the labels and the step. The coherent norm for this block is
+\[
+ \left\|\sum_i\sqrt{V_*}\,T_i U_i\sqrt A\right\|_{\mathrm F} ,
+\]
+where the subscript denotes Frobenius norm. The diagonal sum in
+its square is \(\sum_i\tr(V_* T_iU_i A U_i T_i^*)\), exactly the
+measured-piece expression. Each mixed term is the trace of
+\(U_i A U_l\) against the contraction \(T_l^*V_*T_i\).
+
+For \(i<l\), put \(a_i=\tr(U_iR)\) at this shift.
+Both choices of \(A\) satisfy \(A\le R\).
+Factoring \(U_i A U_l=(U_i\sqrt A)(\sqrt A U_l)\) gives operator
+norm at most \(2^{-(i+l)/2}\). Hence
+\begin{equation}\label{eq:cross}
+ \norm{U_i A U_l}_1\le\rank(U_i)\,2^{-(i+l)/2}
+ \le 2a_i\,2^{-(l-i)/2},
+\end{equation}
+since \(\rank(U_i)\le 2^{i+1}a_i\).
+When \(0<|i-l|\le12n\), the inequality
+\(2|\ip{v_i}{v_l}|\le\norm{v_i}^2+\norm{v_l}^2\)
+charges the diagonal sum at most \(24n+1\) times including itself.
+For larger gaps, \eqref{eq:cross} summed over both orders, all shifts
+and at most \(2^{2k}\le 2^{2n}\) label pairs costs at most
+\[
+ 2^{2n}\,4\sum_{\text{shifts},i}a_i\sum_{j>12n}2^{-j/2}
+ \le 4(\sqrt2+1)2^{-4n}\le32\cdot2^{-4n}.
+\]
+The masses sum to at most one, regardless of the number of bands
+or the dimensions of the spaces. The argument includes \(V_*=I\).
+
+It follows from \eqref{eq:tail}, \eqref{eq:removed} and
+\eqref{eq:cross} that every coherent removed term on acceptance,
+and the whole remainder, has norm \(2^{-\Omega(P)}\).
+Summing these \(P+1\) norms preserves that order.
+By \eqref{eq:telescope}, the full accepted amplitude on each side
+is therefore within that distance of the amplitude with just \(P_J\)
+before the measurement. Both norms are at most one, so the probability
+changes by at most twice the distance.
+
+\subsection{The retained amplitude}\label{sec:retained}
+
+\begin{proof}[Completion of the proof of Proposition~\ref{prop:compare}]
+For the retained term we apply a single hash coherently across all
+bands, with no measurement of the band. To see explicitly how
+\eqref{eq:coherenthash} lifts, write \(P_{J,i}\) and \(F_{l,i}\)
+for the restrictions to band \(i\) at a fixed shift. Functional
+calculus respects this splitting, so
+\(P_J=\bigoplus_i P_{J,i}\) and \(F_l=\bigoplus_i F_{l,i}\).
+For \(e=\bigoplus_i e_i\), orthogonality of the band ranges and
+Pythagoras give
+\[
+ \begin{aligned}
+ \E_f\sum_l\norm{F_l e-\ind_{\{l=J\}}P_Je}^2
+ &=\sum_i\E_f\sum_l
+       \norm{F_{l,i}e_i-\ind_{\{l=J\}}P_{J,i}e_i}^2\\
+ &\le \ehash\sum_i\norm{e_i}^2=\ehash\norm{e}^2 .
+ \end{aligned}
+\]
+The same hash occurs in every summand. The second estimate in
+\eqref{eq:coherenthash} lifts identically. This orthogonality is used
+before the final test, which may mix the bands.
+
+Replace the labeled amplitude \(|J\rangle P_Je\) by
+\(\sum_l |l\rangle F_l e\) and evaluate \(H(l,o)\) on the recovered
+label. After the final contraction the preceding squared-error bound
+on the original columns changes the probability by at most
+\(2\sqrt{\ehash}\) in expectation on either side. For fixed \(f\)
+the new experiment uses just the shift and the hash value of the
+hidden key, together with \(K,B\) for the measurement \(N\).
+It transfers by \eqref{eq:inner} to \(\sigma\) at cost \(2\ein\).
+The preceding contraction and \(H(l,o)\) are independent of \(K\),
+so returning to \(B_o\) costs \(\eout\). Undoing the hash comparison
+in the reference experiment, then adding back the removed terms as
+bounded in Section~\ref{sec:coherence}, proves \eqref{eq:compare}.
+Only the specified event is tested throughout this argument.
+\end{proof}
+
+\section{The error bound and arbitrary shared states}\label{sec:end}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Fix the simulator \(Q\) of Section~\ref{sec:instrument} before choosing
+the payload \(\msg\) and a set of messages \(\mathcal D\).
+On \(F=1\) use the copy and rejection comparison of
+Section~\ref{sec:normalization}. On \(F=0\) separate the signed
+contribution of Section~\ref{sec:cut} in both the real and reference
+probabilities. For the completed compressed measurement apply
+\eqref{eq:norm} and then \eqref{eq:compare} with
+\(H(J,o)=\ind_{\{\Open(J,o)\in\mathcal D\}}\) on real outcomes
+and zero on the dummy. Restoring the signed contribution costs its
+discrepancy once. Only the original real operation needs to be
+restored from the mixture, at cost \(\zeta\).
+
+For precision, define
+\[
+ \begin{aligned}
+ \capH&=1+2^{2d}(2+2^{r+1}),\\
+ u_*&=2^{s/2}\lambda\capH+4\ein+2\lambda\sqrt{\capH},\\
+ \eout&=3\sqrt{2\lambda\sqrt{\capH}},\\
+ T_*&=\max(\etag,\etail)+\esch+4\sqrt{\ehash},\\
+ v_*&=(P+1)\sqrt{(24n+1)T_*+32\cdot2^{-4n}} .
+ \end{aligned}
+\]
+The coherent norm lost in passing to the retained term is at most
+\(v_*\) on each side, and the probability loss is at most \(2v_*\)
+on each. Thus the error in \eqref{eq:compare} is bounded by
+\(4v_*+4\sqrt{\ehash}+2\ein+\eout\).
+Adding the remaining costs bounds the total error by
+\[
+ \begin{aligned}
+ &4v_*+4\sqrt{\ehash}+2\ein+\eout\\
+ &\quad{}+\zeta+\beta+6\sqrt{u_*}+2\ein+\eout
+          +3\cdot 2^{q+s/2+r+2d}\lambda .
+ \end{aligned}
+\]
+Here \(6\sqrt{u_*}\) covers both actual normalizations, first on
+the full state and then on the completed \(F=0\) substate. The
+second \(\eout\) covers the independent normalization on the
+unchanged branch. The last term is the signed comparison with
+\(q=O(ps)\) bits of transcript.
+
+Indeed \(r=m/128\), \(\log\capH=r+o(m)\),
+\(\lambda=2^{-m/6}\) and \(q+s+d=o(m)\).
+The mass and signed terms have leading binary exponent
+\(-(1/6-1/128)m\). The loss \(\gamma m\) in \eqref{eq:tag} is
+strictly smaller than \((r-2b)/2\) eventually, with a gap linear
+in \(m\). Also
+\[
+ \log((D+1)^P)=O_\xi(P\log P)=o(P^3).
+\]
+In \eqref{eq:tail} the constant \(\theta=\eta_0^{L+1}>0\) may
+be very small but is fixed once \(\xi\) is fixed, so
+\((1-\theta)^P\le\exp(-\theta P)\). The factors polynomial in \(n\)
+in the coherent bound contribute only \(O_\xi(\log P)=o(P)\)
+to its logarithm. Hence the total is \(2^{-\Omega_\xi(P)}\).
+As \(P\ge n^{1/N}\), we may take \(c=1/(2N)\) eventually.
+
+For an event containing rejection, apply the estimate to its
+complement. This proves the total variation bound without a sum
+over messages. The weights and the normalized tests may depend on
+\(\msg\), but neither the sampling procedure for \(Q\) nor its
+distribution depends on \(\msg\). The length calculation and
+correctness were proved in Section~\ref{sec:algorithm}.
+
+Finally fix \(n\) and a density operator on arbitrary tensor-product
+Hilbert spaces. Purify it, assigning the purifying factor to one lab
+with identity action. Approximate the unit vector in norm by normalized
+finite sums of product vectors. Compress all local output POVMs to
+the finite spans of the corresponding factors. Positivity and the
+identity sum on each span are preserved. If the pure-state trace
+distance is at most \(\epsilon\), contraction bounds the output
+distance by \(\epsilon\) uniformly over the finite set of input
+pairs. Both the real decoder and the explicit simulator are stochastic
+postprocessings of these laws. The two comparisons thus add at most
+\(2\epsilon\). Letting \(\epsilon\) tend to zero proves the same
+bound without any dimensional restriction. No limit of the internal
+spectral inverses or schedules is needed.
+\end{proof}
+
+\subsection*{Scope of the finite checks}
+
+The companion script \texttt{verify.py} uses integer and rational
+arithmetic. With \(m=2,\ell=b=1\) and two extra tags it enumerates
+all encryptions and all key--ciphertext pairs in reverse, using a
+separate description of multiplication in \(\F_4\) for decoding.
+It verifies upper bounds on centered Gram blocks by exact symmetric
+elimination. A Bell-pair example with an exactly uniform original
+key compares message fibers with a separately computed posterior.
+Other examples check spectral deletion, a regularized inverse square
+root, the ordering of noncommuting projections, and the steering
+identity for a single tag.
+
+The small tree test uses linear planes through zero and common
+linear forms on siblings. The round test compares two evaluations
+of toy local maps and checks transmission order, including the
+private zero-bit branch. It does not test conditional quantum
+distances. In an auxiliary array test a free diagonal is counted
+separately from other exceptions. With \(s_*\) positions per row
+and at most \(R_*\) additional exceptions, the guaranteed count is
+\(s_*(s_*-1-R_*)\) over \(s_*\) rows. The spectral cut in
+Section~\ref{sec:cut} uses no such counting hypothesis.
+The parameter examples check selected inequalities only. The
+asymptotic threshold, the comparison for every event and security
+for arbitrary strategies all follow from the analytic proof.
+
+\section*{Acknowledgments}
+Qian Peng and Peiwei Wu conceived the research program, formulated the theoretical framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+
+\begin{thebibliography}{99}
+
+\bibitem{ABJ}
+Divesh Aggarwal, Naresh Goud Boddu, and Rahul Jain.
+Quantum secure non-malleable codes in the split-state model.
+\emph{IEEE Transactions on Information Theory} \textbf{70}(1),
+349--371, 2024.
+\doi{10.1109/TIT.2023.3328839}.
+
+\bibitem{ADL}
+Divesh Aggarwal, Yevgeniy Dodis, and Shachar Lovett.
+Non-malleable codes from additive combinatorics.
+\emph{SIAM Journal on Computing} \textbf{47}(2), 524--546, 2018.
+\doi{10.1137/140985251}.
+Preliminary publication in STOC 2014.
+
+\bibitem{BBJ}
+Rishabh Batra, Naresh Goud Boddu, and Rahul Jain.
+Quantum secure non-malleable randomness encoder and its applications.
+\emph{IEEE Transactions on Information Theory} \textbf{71}(4),
+2698--2725, 2025.
+\doi{10.1109/TIT.2025.3545283}.
+
+\bibitem{Blackthorn}
+Benedek Blackthorn.
+Optimal-Length Two-Source and Strong Sumset Extractors at
+Polylogarithmic Entropy.
+\href{https://hexagonmath.org/2612.06072v1}{Hexagon 2612.06072v1}, 2026.
+
+\bibitem{Boddu}
+Naresh Goud Boddu.
+Rate \(1/5\) Non-Malleable Codes against Entangled Split-State Tampering.
+\href{https://arxiv.org/abs/2609.39589v1}{arXiv:2609.39589v1}, 2026.
+
+\bibitem{CG}
+Mahdi Cheraghchi and Venkatesan Guruswami.
+Capacity of non-malleable codes.
+\emph{IEEE Transactions on Information Theory} \textbf{62}(3),
+1097--1118, 2016.
+\doi{10.1109/TIT.2015.2511784}.
+
+\bibitem{DPW}
+Stefan Dziembowski, Krzysztof Pietrzak, and Daniel Wichs.
+Non-malleable codes.
+\emph{Journal of the ACM} \textbf{65}(4), 1--32, 2018.
+\doi{10.1145/3178432}.
+Preliminary publication in ICS 2010.
+
+\bibitem{Li}
+Xin Li.
+Two source extractors for asymptotically optimal entropy, and (many) more.
+In \emph{IEEE 64th Annual Symposium on Foundations of Computer Science
+(FOCS)}, 1271--1281, 2023.
+\doi{10.1109/FOCS57990.2023.00075}.
+
+\bibitem{LR}
+Elliott H. Lieb and Mary Beth Ruskai.
+Proof of the strong subadditivity of quantum-mechanical entropy.
+\emph{Journal of Mathematical Physics} \textbf{14}(12), 1938--1941, 1973.
+\doi{10.1063/1.1666274}.
+
+\bibitem{WT}
+Xukun Wang and Hu Tan.
+Explicit Non-Malleable Codes Achieving Capacity in the Split-State Model.
+\href{https://eprint.iacr.org/2026/3647}{IACR ePrint 2026/3647}, 2026.
+
+\end{thebibliography}
+\end{document}

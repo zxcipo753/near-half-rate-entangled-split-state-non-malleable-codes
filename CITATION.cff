@@ -1,0 +1,16 @@
+cff-version: "1.2.0"
+message: "Please cite this repository when using the manuscript source or its finite verifier."
+type: software
+title: "Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering"
+authors:
+  - family-names: Peng
+    given-names: Qian
+    email: qianpeng@student.unimelb.edu.au
+    orcid: "https://orcid.org/0009-0009-2486-2485"
+  - family-names: Wu
+    given-names: Peiwei
+    orcid: "https://orcid.org/0009-0008-3096-1669"
+version: "1.0.0"
+date-released: "2026-12-31"
+repository-code: "https://github.com/zxcipo753/near-half-rate-entangled-split-state-non-malleable-codes"
+license: CC-BY-4.0
