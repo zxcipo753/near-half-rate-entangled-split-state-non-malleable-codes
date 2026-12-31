@@ -1,21 +1,1718 @@
-"""Finite checks for near-half-rate entangled split-state coding (Python 3.9+).
+#!/usr/bin/env python3
+"""Exact finite examples for entangled split-state codes (Python 3.8+).
 
-All examples use exact integers or rational numbers. The reduced parameters
-test identities, enumeration and protocol order. They do not instantiate
-the asymptotic code or certify security against arbitrary strategies.
+Theorems 1 and 2 are analytic. Their resource assumptions differ.
+These checks do not implement the full encoder or prove asymptotic security.
 """
 
-import json
 from collections import Counter
 from fractions import Fraction as Q
 from functools import lru_cache
-from itertools import permutations, product
+from itertools import combinations, permutations, product
 from math import gcd
 
 
-def check(condition, label="failed invariant"):
-    if not condition:
-        raise ArithmeticError(label)
+def check(ok, message="failed exact check"):
+    if not ok:
+        raise ArithmeticError(message)
+
+
+def clog(n):
+    check(n > 0)
+    return (n - 1).bit_length()
+
+
+def offset_units(x):
+    # Tabulate an upper bound rounded outwards in units of 2^360.
+    return (x + (1 << 360) - 1) >> 360
+
+
+def uniform_lengths():
+    # Logarithms of dyadic lengths, with n=2^L. No arrays of that size.
+    # The offsets are exact. C0 is a test value for the expander constant.
+    print("Last two columns bound log2(n/p), log2(n/b) in units of 2^360.")
+    print("Mode  log2(L)  A  C0  u  log2(J/u)  p-offset  b-offset")
+    for fixed in (False, True):
+        for C0 in (4, 32, 1024):
+            for logL in (1023, 2047, 4095):
+                L = 1 << logL
+                Z = clog(L + 1)
+                A = 16 if fixed else L
+                G = (A + Z) ** 2
+                g = clog(G)
+                # Use Q=floor(n/(2^1024 G^3)). R and m have exact log
+                # lengths. q is floor(log Q), even for non-dyadic G.
+                q = L - 1024 - clog(G**3)
+                R = q - 3
+                alpha = 1054 + 4 * g  # lower bound alpha >= 2^(-alpha)
+                c0 = 12 + 3 * clog(C0)
+                u = 1056 + clog(G**4) + 100 + c0
+                c = Q(1, 1 << (240 + c0))
+                a = c / (1 << 100)
+                J = 4 * u * a.denominator
+                t0 = 40 * u
+                m = R - 10 * J - t0
+                d = m - 14
+                s = d - 40 - logL
+                p = s - 12
+                check(8 <= A <= L and R > t0 + 2 * J and 0 < s < m < R)
+                check(J * a == 4 * u and J == u << (342 + c0))
+                check(8 * a / c < Q(1, 1 << 95))
+                check(120 + 16 - 10 * u <= -120 - (240 + c0) - 2 * (alpha + 2))
+                check(m + 2 < R - J - 100 - alpha - 2 and m - 100 > clog((J + 1) * 10 * u + 3))
+                check(R - alpha > m)
+                # Bounds on log2 M and log2 D including the two field words.
+                M = L - R
+                D = M + J + 1 + J * clog(C0 + 1) + 2 * (402 + t0 + 2 * J) + R - m
+                bmin = min(m - alpha - 12, L - alpha - 6 - D)
+                check(2 * logL < min(bmin, p) and D < L)
+                # Report terms are each at most Q/4. Use an upper
+                # bound on alpha here, in the opposite direction.
+                amin = 1054 + 4 * (g - 1)
+                check(max(m + 1, L - amin - 6, M + R - amin + 3, R) <= q - 2)
+                steps = 3 + q - s + int(G & (G - 1) != 0)
+                check(s + steps == L - 1024 - (G**3).bit_length() + 1 + 3)
+                check(q + 1 + clog(256 * steps + 16) + 3 < L - clog(A))
+                check(max(m + 3, L - amin - 6) + 3 < L - clog(A))
+                check(s + 13 + logL + 3 < d - 12)
+                check(logL + 100 < p and logL + 11 < bmin and (J + 1) * 10 * u + 1 < L)
+                check(8 <= 128 // 2 and Q(1, 4096) <= Q(1, 2048))
+                check(Q(1, 128) + Q(2, 1 << 14) + Q(1, 1 << 33) < Q(1, 6))
+                check(Q(1, 1 << 14) + Q(1, 1 << 18) < Q(1, 256))
+                # A single exponent in G works throughout the table.
+                check(L - min(bmin, p) <= logL + (1 << (362 + c0)) * (g - 1))
+                if C0 == 4 and logL in (1023, 4095):
+                    print(
+                        "fixed" if fixed else "uniform",
+                        logL,
+                        str(A) if fixed else "L",
+                        C0,
+                        u,
+                        342 + c0,
+                        offset_units(L - p),
+                        offset_units(L - bmin),
+                    )
+    # Check the margins on a second grid. Non-dyadic L, arbitrary A
+    # and non-dyadic expansion constants require distinct roundings.
+    cases = 0
+    for e in (1024, 2150, 4200):
+        for L in (2**e + 1, 3 * 2 ** (e - 1) - 3, 2 ** (e + 1) - 1):
+            Z = clog(L + 1)
+            for A in (8, 9, 101, 2 * Z, 1 << (e // 2), L - 1, L):
+                G = (A + Z) ** 2
+                q = L - 1024 - clog(G**3)
+                R = q - 3
+                alpha = 1054 + clog(G**4)
+                for C0 in (2, 3, 5, 11, 31, 513, 1025, 1 << 40):
+                    u = 1168 + clog(G**4) + clog(C0**3)
+                    height = (u * C0**3) << 354
+                    m = R - 10 * height - 40 * u
+                    s = m - 54 - clog(L)
+                    p = s - 12
+                    max_rows = (
+                        (L - R)
+                        + height
+                        + 1
+                        + height * clog(C0 + 1)
+                        + 2 * (402 + 40 * u + 2 * height)
+                        + R
+                        - m
+                    )
+                    b_min = min(m - alpha - 12, L - alpha - 6 - max_rows)
+                    power = 500 + (1176 + clog(C0**3)) * (16 + clog(C0 + 1)) * (C0**3 << 354)
+                    check(L - min(p, b_min) <= clog(L) + power * (G.bit_length() - 1))
+                    check(min(p, b_min) > 2 * clog(L))
+                    check(R - alpha > m and m + 2 < R - height - 102 - alpha)
+                    steps = q + 3 - s + int(G & (G - 1) != 0)
+                    check(q + 1 + clog(256 * steps + 16) + 3 < L - clog(A))
+                    cases += 1
+    check(cases == 504)
+    # Elementary rounding checks for lengths and geometric stopping.
+    for N in (64, 101, 256):
+        for h in range(2, N // 2, 3):
+            for m in range(2, 18):
+                D = (N - h) // m + 1
+                check((D - 1) * m <= N - h < D * m)
+                b = (N // 8) // D
+                check(8 * b * (N - h) < m * N)
+    for a in (Q(1, 4), Q(1, 9), Q(1, 23)):
+        for e in (1, 3, 9):
+            P = 1
+            while (1 - a) ** P > Q(1, 1 << e):
+                P += 1
+            check((1 - a) ** P <= Q(1, 1 << e) < (1 - a) ** (P - 1))
+
+
+def bounded_lengths():
+    # L is log2(n). Operate only on exponents of very large powers.
+    for A, C0 in product((8, 16, 127, 257, 10001), (4, 33, 1024)):
+        v = clog(A + C0)
+        G = (A + C0) ** 2
+        c0log = 12 + clog(C0**3)
+        u = 1056 + clog(G**4) + 100 + c0log
+        J = (u * C0**3) << 354
+        check(u <= 1200 + 12 * v and J <= u << (356 + 3 * v))
+        check(120 + 16 - 10 * u <= -120 - 240 - c0log - 2 * (1056 + 4 * clog(G)))
+        check(A * (256 * (10 * J + 40 * u + 122) + 16) < (1 << 1020) * G**3)
+        for L in (1 << 1023, 1 << 4095):
+            report = L - 1024 - clog(G**3)
+            R = report - 3
+            m = R - 10 * J - 40 * u
+            d = m - 14
+            s = d - 100
+            p = s - 12
+            field = s + 40
+            H = field + 6
+            check(p > 0 and d < m < R < report)
+            check(5 + 8 * 2**10 < 2 ** (40 + 12 + 10))  # marker and padding at p=1024
+            check(max(3 + field, clog(252) + H) < d)
+            # Short transcripts, in units of s. Here 32p+8p+2 <= s.
+            check((6 + 63 * 64) * (1 << 40) + 33 < (1 << 52))
+            check(s + 52 < d - 20 and d < report)
+            check(2 ** (field - s) * Q(1, 1 << 28) == 4096)
+            # Explicit coefficient in the Schmidt-number hypothesis.
+            check(L - 1132 - 10 * J - 40 * u - clog(G**3) <= s + 11)
+            # Conditional-entropy continuity after one-bit hashing.
+            ev = Q(3, 1 << 38)
+            check(2 * (Q(4, 1 << 512) + Q(1, 1 << 400)) <= Q(1, 1 << 76))
+            check(16 * ev < (Q(1, 1 << 16) - ev) ** 2)
+            check(4096 - 2048 - 1 > 31)
+            check(128 > 4 * 31 + 1 and 14 * (1 << 40) > 4 * 31 + 1)
+            check(6 - 64 < -1 and 18 - 64 // 2 == -14)
+            # Upper and lower bounds on -log2(alpha).
+            alpha = 1054 + clog(G**4)
+            amin = alpha - 1
+            M = L - R
+            D = M + J + 1 + J * clog(C0 + 1) + 2 * (402 + 40 * u + 2 * J) + R - m
+            bmin = min(m - alpha - 12, L - alpha - 6 - D)
+            check(R >= 40 * u + 2 * J and R - alpha > m)
+            check(m + 2 < R - J - 100 - alpha - 2)
+            check(m - 100 > clog((J + 1) * 10 * u + 3))
+            check(min(p, bmin) > 2 * clog(L) and D < L)
+            check(max(m + 1, L - amin - 6, M + R - amin + 3, R) <= report - 2)
+            steps = 3 + report - s + int(G & (G - 1) != 0)
+            check(steps <= 10 * J + 40 * u + 122)
+            check(report + 1 + clog(256 * steps + 16) + 3 < L - clog(A))
+            check(max(m + 3, L - amin - 6) + 3 < L - clog(A))
+            check(Q(1, 128) + Q(2, 1 << 14) + Q(1, 1 << 33) < Q(1, 6))
+            check(Q(1, 1 << 14) + Q(1, 1 << 18) < Q(1, 256))
+
+
+def count_ledger():
+    delta = Q(1, 1 << 28)
+    # Density bound q^(-loss) / 2^c. Use M>=2^40.
+    loss, c = delta, 1
+    for level in range(6):
+        check((1 - loss) * (1 << 40) > c + 6)
+        loss, c = 2 * loss, 2 * c + 2
+        check(c == 3 * 2 ** (level + 1) - 2)
+    check((256 * delta - loss) * (1 << 40) >= c)
+    check(256 * delta == Q(1, 1 << 20))
+    # At K>=64 use r=1/K and cancel common powers for monotone bounds.
+    r = Q(1, 64)
+    check(Q(1, 2) - r * r >= r * r)  # edges after low left degrees
+    check(1 - r**5 >= r and 1 - 4 * r * r >= r)
+    check(1 - r >= r and Q(1, 2) - r >= r)
+    walk = 5 + 2 * 14
+    cross = walk + 9
+    right = 2 * cross + 5
+    slope = walk + right + 12
+    e = slope + cross + 9
+    check((walk, cross, right, slope, e) == (33, 42, 89, 134, 185))
+    check(5 * (walk + 5) + 2 * 5 == 200)
+    ratio = 2 * (2 * e + 200) + 5
+    check(ratio == 1145)
+    check(3 * ratio + 400 == 3835 and 3 * ratio + 205 < 4000)
+    check((4000 + 10) * 256 * delta < 1 and 24 * 256 * delta < 1)
+
+
+def field_product(a, b, modulus=19):
+    size = 1 << (modulus.bit_length() - 1)
+    out = 0
+    while b:
+        if b & 1:
+            out ^= a
+        b >>= 1
+        a <<= 1
+        if a >= size:
+            a ^= modulus
+    return out
+
+
+def orbit(a, modulus):
+    out = []
+    while a not in out:
+        out.append(a)
+        a = field_product(a, a, modulus)
+    check(out[0] == a)
+    return out
+
+
+def binary_rank(columns):
+    pivots = {}
+    for c in columns:
+        while c:
+            b = c.bit_length() - 1
+            if b not in pivots:
+                pivots[b] = c
+                break
+            c ^= pivots[b]
+    return len(pivots)
+
+
+def labels():
+    for degree, modulus in ((8, 0x11B), (16, 0x1100B)):
+        for a in range(1, 1 << degree):
+            conj = orbit(a, modulus)
+            if binary_rank(conj) == degree:
+                break
+        check(len(conj) == degree and binary_rank(conj) == degree)
+        # Full normal orbit and the Frobenius period give a field here.
+        t = 0
+        for v in conj:
+            t ^= v
+        check(t == 1)
+        used = {0, 1}
+        for bits in product("01", repeat=(degree - 5) // 2):
+            raw = ("1110" + "".join("0" + b for b in bits)).ljust(degree, "0")
+            c = 0
+            for b, v in zip(raw, conj):
+                if b == "1":
+                    c ^= v
+            cycle = orbit(c, modulus)
+            check(len(cycle) == degree and used.isdisjoint(cycle))
+            used.update(cycle)
+
+
+WEIGHTS = (32, 16, 8, 4, 2, 1)
+
+
+def addresses(c, t):
+    i, j, k = t
+    return i, j, k, i ^ j, i ^ field_product(c, j), i ^ field_product(k, j)
+
+
+def fibers():
+    q = 16
+    check(set(orbit(2, 19)).isdisjoint(orbit(6, 19)))
+    for c in range(2, q):
+        rows = [
+            addresses(c, (i, j, k))
+            for i, j, k in product(range(q), range(1, q), range(q))
+            if k not in (0, 1, c)
+        ]
+        check(len(set(rows)) == q * (q - 1) * (q - 3))
+        for l in range(6):
+            check(max(Counter(x[l] for x in rows).values()) <= q * q)
+            for h in range(l):
+                freq = Counter((x[h], x[l]) for x in rows)
+                check(max(freq.values()) <= q)
+    for l, w in enumerate(WEIGHTS):
+        check(sum(WEIGHTS[l + 1 :]) == w - 1)
+
+
+def rank_of_evaluations(points):
+    # Actual binary matrix of (a0,a1,a2,a3) -> evaluations over GF(16).
+    cols = []
+    for i, b in product(range(4), range(4)):
+        v = 0
+        for x in points:
+            y = 1 << b
+            for _ in range(i):
+                y = field_product(y, x)
+            v = (v << 4) | y
+        cols.append(v)
+    return binary_rank(cols)
+
+
+def loss(rows):
+    total = 0
+    for w, points in zip(WEIGHTS, zip(*rows)):
+        r = rank_of_evaluations(points)
+        check(r == 4 * len(set(points)))
+        total += w * (len(rows) - r // 4)
+    return total
+
+
+def fourth_order():
+    a = [addresses(2, t) for t in ((4, 1, 3), (8, 2, 3), (12, 3, 3), (3, 4, 3))]
+    b = [addresses(6, t) for t in ((12, 12, 4), (10, 11, 4), (13, 13, 5), (11, 10, 5))]
+    for l in (1, 2, 3, 4):
+        counts = Counter()
+        for ix in combinations(range(4), l):
+            first = loss([a[i] for i in ix])
+            second = loss([b[i] for i in ix])
+            counts[first, second] += 1
+            # Honest rank exceeds changed rank precisely when its loss
+            # from full rank is smaller. Reversing the labels changes the test.
+            honest = 63 * l - first
+            changed = 63 * l - second
+            check((honest > changed) == (l == 4))
+            if l == 4:
+                check(honest - changed == 4 and not (changed > honest))
+        if l == 2:
+            check(counts == {(8, 8): 2, (8, 4): 2, (8, 2): 2})
+        if l == 3:
+            check(counts == {(16, 14): 4})
+        if l == 4:
+            check(counts == {(24, 28): 1})
+
+
+def ratio_test():
+    # Exhaustive graphs of injections on three points of GF(8).
+    def m(a, b):
+        return field_product(a, b, 11)
+
+    F = range(8)
+    inv = {i: next(j for j in F if m(i, j) == 1) for i in F if i}
+    automorphisms = {tuple(F)}
+    for _ in range(2):
+        automorphisms |= {tuple(m(y, y) for y in f) for f in automorphisms}
+    check(len(automorphisms) == 3)
+    splits = Counter()
+    for domain in combinations(F, 3):
+        for image in permutations(F, 3):
+            L = tuple(zip(domain, image))
+            dif = {(a ^ b, u ^ v) for (a, u), (b, v) in product(L, repeat=2)}
+            ratios = {
+                (m(a, inv[b]), m(u, inv[v])) for (a, u), (b, v) in product(dif, repeat=2) if b
+            }
+            check({r for r, _ in ratios} == set(F))
+            if len(ratios) > 8:
+                splits["nonunique"] += 1
+                continue
+            phi = tuple(dict(ratios)[i] for i in F)
+            add_ok = all(phi[i ^ j] == phi[i] ^ phi[j] for i, j in product(F, repeat=2))
+            mul_ok = all(phi[m(i, j)] == m(phi[i], phi[j]) for i, j in product(F, repeat=2))
+            check((add_ok and mul_ok) == (phi in automorphisms))
+            splits["field" if add_ok and mul_ok else "closure"] += 1
+    check(sum(splits.values()) == 56 * 336 and splits["field"] and len(splits) >= 2)
+    # A singular coefficient gives full quadratic growth.
+    S = [(x, m(x, x)) for x in F]
+    for c, d in product(F, repeat=2):
+        if bool(c) != bool(d):
+            sums = {(x ^ m(c, y), u ^ m(d, v)) for (x, u), (y, v) in product(S, repeat=2)}
+            check(len(sums) == len(S) ** 2)
+
+
+def mm(A, B):
+    return tuple(tuple(sum(a * b for a, b in zip(row, col)) for col in zip(*B)) for row in A)
+
+
+def add(*args):
+    return tuple(tuple(map(sum, zip(*rows))) for rows in zip(*args))
+
+
+def scale(c, A):
+    return tuple(tuple(c * x for x in row) for row in A)
+
+
+def sub(A, B):
+    return add(A, scale(-1, B))
+
+
+def trans(A):
+    return tuple(zip(*A))
+
+
+def tr(A):
+    return sum(A[i][i] for i in range(len(A)))
+
+
+def identity(n):
+    return tuple(tuple(Q(i == j) for i in range(n)) for j in range(n))
+
+
+def det(A):
+    return A[0][0] * A[1][1] - A[1][0] * A[0][1]
+
+
+def inverse(A):
+    (a, b), (c, d) = A
+    return scale(Q(1, det(A)), ((d, -b), (-c, a)))
+
+
+def psd(A):
+    check(A == trans(A))
+    while A:
+        if A[0][0] < 0:
+            return False
+        if A[0][0] == 0:
+            if any(A[0]):
+                return False
+            A = tuple(row[1:] for row in A[1:])
+        else:
+            A = tuple(
+                tuple(A[i][j] - Q(A[i][0] * A[0][j], A[0][0]) for j in range(1, len(A)))
+                for i in range(1, len(A))
+            )
+    return True
+
+
+I = identity(2)
+O = scale(0, I)
+
+
+def solve(A, b):
+    T = [list(map(Q, row)) + [Q(z)] for row, z in zip(A, b)]
+    for j in range(len(T)):
+        l = next(i for i in range(j, len(T)) if T[i][j])
+        T[l], T[j] = T[j], T[l]
+        T[j] = [x / T[j][j] for x in T[j]]
+        for i in range(len(T)):
+            if i != j:
+                f = T[i][j]
+                T[i] = [a - f * z for a, z in zip(T[i], T[j])]
+    return tuple(row[-1] for row in T)
+
+
+def petz():
+    # Resolvent on amplitude X sqrt(D), with F X + t X D = F.
+    def mat(v):
+        return (v[:2], v[2:])
+
+    def flat(A):
+        return A[0] + A[1]
+
+    def opt(D, F, t):
+        def action(x):
+            return add(mm(F, x), scale(t, mm(x, D)))
+
+        A = trans(tuple(flat(action(mat(v))) for v in identity(4)))
+        X = mat(solve(A, flat(F)))
+        check(action(X) == F)
+        return X
+
+    def norm2(X, D):
+        return tr(mm(mm(trans(X), X), D))
+
+    states = ((((6, 1), (1, 2)), ((3, -1), (-1, 6))), (((4, 2), (2, 4)), ((2, 1), (1, 5))))
+    check(mm(states[0][0], states[1][0]) != mm(states[1][0], states[0][0]))
+    common = tuple(add(*row) for row in states)
+    for t in (Q(1, 2), Q(1), Q(4), Q(16)):
+        for w in range(2):
+            D = add(*(row[w] for row in states))
+            F = add(*common)
+            X = opt(D, F, t)
+            gap = tr(mm(D, X))
+            err = extra = 0
+            for row, Fi in zip(states, common):
+                Di = row[w]
+                Y = opt(Di, Fi, t)
+                gap -= tr(mm(Di, Y))
+                err += norm2(sub(X, Y), Di)
+                extra += norm2(trans(sub(X, Y)), Fi) / t
+            check(gap == err + extra and gap > err > 0)
+
+
+def signed_overlap():
+    def proj(a, b):
+        return scale(Q(1, a * a + b * b), ((a * a, a * b), (a * b, b * b)))
+
+    E, G, F = proj(3, 4), proj(3, -4), proj(1, 0)
+    A = add(scale(2, I), G)
+    B = sub(add(scale(3, I), F), G)
+    check(psd(sub(A, E)) and psd(sub(B, E)) and tr(add(A, B)) == 11)
+    check(tr(mm(E, mm(G, F))) == Q(-63, 625))
+    # Classical comparison on a finite table of conditional laws.
+    attainable = set()
+    for split in product(range(4), repeat=4):
+        total = sum(split)
+        if not total:
+            continue
+        w = (split[0] + split[1], split[2] + split[3])
+        for s in (0, 1):
+            den = split[s] + split[2 + s]
+            if den:
+                mean = sum(
+                    Q(split[2 * i + s], den) * Q(w[i] * den, total * split[2 * i + s])
+                    for i in (0, 1)
+                    if split[2 * i + s]
+                )
+                active = sum(w[i] for i in (0, 1) if split[2 * i + s])
+                check(mean == Q(active, total) and 0 < mean <= 1)
+                attainable.add(mean)
+    check({Q(1), Q(1, 2), Q(1, 4)} <= attainable)
+
+
+def groups(M, matching):
+    old = []
+    i = j = 0
+
+    def packet(k, side):
+        return [side * 2 * M + 2 * k + b for b in range(2)]
+
+    for a, b in list(matching) + [(M, M)]:
+        for k in range(i, a):
+            old += packet(k, 0)
+        for k in range(j, b):
+            old += packet(k, 1)
+        if a != M:
+            old += [x for p in zip(packet(a, 0), packet(b, 1)) for x in p]
+        i, j = a + 1, b + 1
+    for start in (0, 2 * M):
+        check([x for x in old if start <= x < start + 2 * M] == list(range(start, start + 2 * M)))
+    for a, b in matching:
+        for j in range(2):
+            check(old.index(2 * a + j) // 4 == old.index(2 * M + 2 * b + j) // 4)
+    return [old[i : i + 4] for i in range(0, len(old), 4)]
+
+
+def grouping():
+    for M in (1, 2, 3, 4, 5):
+        for k in range(M + 1):
+            for A, B in product(combinations(range(M), k), repeat=2):
+                g = groups(M, tuple(zip(A, B)))
+                check(len(g) == M and all(len(v) == 4 for v in g))
+    # An exact Poincare check for all scalar vectors and hence all Hilbert
+    # vectors on this finite list. It uses the complete graph on four packets.
+    M = 4
+    n = 4 * M
+    L = [tuple((i, i) for i in range(M))]
+    L += [((i, j),) for i, j in product(range(M), repeat=2) if i != j]
+    D = [[Q(0) for _ in range(n)] for _ in range(n)]
+    for matching in L:
+        for g in groups(M, matching):
+            for i, j in product(g, repeat=2):
+                D[i][j] += Q(4 * (i == j) - 1, 4 * len(L))
+    P = tuple(tuple(Q(n * (i == j) - 1, n) for i in range(n)) for j in range(n))
+    check(psd(sub(D, scale(Q(1, 128), P))))
+    # Adaptive grouping at a second height still preserves the order of
+    # each of the four original sources.
+    for l, h in product(L, ((), ((0, 1),), ((1, 0),), ((0, 0), (1, 1)))):
+        v = groups(M, l)
+        packed = v + [[x + n for x in w] for w in v]
+        whole = [j for gg in groups(M // 2, h) for i in gg for j in packed[i]]
+        check(sorted(whole) == list(range(2 * n)))
+        for j in range(4):
+            check(
+                [x for x in whole if x // (2 * M) == j] == list(range(2 * M * j, 2 * M * (j + 1)))
+            )
+
+
+def rotations():
+    # Integer circulant numerator, with zero row sum. Its first entry
+    # controls the trace, so the choice below uses exactly the trace rule.
+    for M in (2, 4, 8, 16, 32):
+        k = 16 * clog(M)
+        w = [M - 1] + [-1] * (M - 1)
+        choices = []
+        for _ in range(k):
+            j = min(range(M), key=lambda z: w[z] + w[-z])
+            choices.append(j)
+            nxt = [4 * w[i] + w[(i + j) % M] + w[(i - j) % M] for i in range(M)]
+            check(0 <= nxt[0] <= 4 * w[0] and sum(nxt) == 0)
+            w = nxt
+        check(Q(27, 16) ** (k // 4) > M)
+        # Test the exact Laplacian gap without trigonometric evaluations.
+        lap = [[Q(0) for _ in range(M)] for _ in range(M)]
+        for j in choices:
+            parts = [
+                tuple((i, i + j) for i in range(M - j)),
+                tuple((i, i + j - M) for i in range(M - j, M)),
+            ]
+            for part in parts:
+                groups(M, part)
+                for x, y in part:
+                    lap[x][x] += 1
+                    lap[y][y] += 1
+                    lap[x][y] -= 1
+                    lap[y][x] -= 1
+        P = tuple(tuple(Q(M * (i == j) - 1, M) for j in range(M)) for i in range(M))
+        check(psd(sub(lap, scale(k, P))))
+
+
+def spectral_bins():
+    # Two-bit labels with a qubit of side information. The two conditional
+    # bin sums have incompatible eigenspaces. The source has min-entropy 1.
+    X = ((0, 1), (1, 0))
+    Z = ((1, 0), (0, -1))
+
+    def proj(P, z):
+        return scale(Q(1, 2), add(I, scale((-1) ** z, P)))
+
+    A = {
+        (a, b): scale(
+            Q(1, 8), add(I, scale(Q(3 * (-1) ** a, 5), Z), scale(Q(4 * (-1) ** b, 5), X))
+        )
+        for a, b in product((0, 1), repeat=2)
+    }
+    check(add(*A.values()) == scale(Q(1, 2), I))
+    check(all(psd(D) and psd(sub(scale(Q(1, 4), I), D)) for D in A.values()))
+
+    def bins(states, f):
+        return tuple(add(*(D for v, D in states.items() if f(*v) == z)) for z in (0, 1))
+
+    def compressed(states, f, P):
+        return {v: mm(mm(proj(P, f(*v)), D), proj(P, f(*v))) for v, D in states.items()}
+
+    for f, P, lo, hi in (
+        (lambda a, b: a, Z, Q(1, 10), Q(2, 5)),
+        (lambda a, b: b, X, Q(1, 20), Q(9, 20)),
+    ):
+        for z, D in enumerate(bins(A, f)):
+            check(D == add(scale(lo, proj(P, 1 - z)), scale(hi, proj(P, z))))
+            check(lo < Q(1, 4) < hi)
+        H = compressed(A, f, P)
+        check(sum(map(tr, H.values())) == 2 * hi)
+        check(psd(sub(add(*A.values()), add(*H.values()))))
+        # The other original bit becomes fully light on this substate.
+        for D in bins(H, lambda a, b: a ^ b ^ f(a, b)):
+            check(D == scale(hi / 2, I) and psd(sub(scale(Q(1, 4), I), D)))
+    check(bins(A, lambda a, b: a ^ b) == (scale(Q(1, 4), I),) * 2)
+    check(mm(proj(X, 0), proj(Z, 0)) != mm(proj(Z, 0), proj(X, 0)))
+
+
+def mul(x, y):
+    # GF(4), basis 1,z with z^2=z+1
+    return (x if y & 1 else 0) ^ ((((x << 1) & 3) ^ (3 if x & 2 else 0)) if y & 2 else 0)
+
+
+def ev(row, x):
+    a = 0
+    for z in reversed(row):
+        a = mul(a, x) ^ z
+    return a
+
+
+F4 = tuple(range(4))
+
+
+def moments():
+    words = list(product(F4, repeat=4))
+    ys = [tuple(ev(w, a) for a in F4) for w in words]
+    check(len(set(ys)) == 256)
+    for k in (1, 2, 3, 4):
+        for cols in combinations(F4, k):
+            c = Counter(tuple(y[i] for i in cols) for y in ys)
+            check(len(c) == 4**k and set(c.values()) == {4 ** (4 - k)})
+    A = ((1, 0), (0, -1))
+    B = ((0, 1), (1, 0))
+    C = (A, scale(-1, A), B, scale(-1, B))
+    check(mm(A, B) != mm(B, A))
+    fourth = O
+    for y in ys:
+        S = add(*(C[z] for z in y))
+        T = mm(S, S)
+        fourth = add(fourth, mm(T, T))
+    # Four equal indices, and six orders per unordered pair of seeds.
+    # The alternating ordering has mean zero here.
+    alt = add(*(mm(mm(mm(X, Y), X), Y) for X, Y in product(C, repeat=2)))
+    check(alt == O and fourth == scale(256 * (4 + 24), I))
+    # For a two-word frequency the transpose polynomial must start at z^1.
+    for v in product(F4, repeat=2):
+        if any(v):
+            check(max(Counter(mul(a, ev(v, a)) for a in F4).values()) <= 2)
+    check(len(set(ev((1, 0), a) for a in F4)) == 1)
+    # One finite somewhere-random list on 4 bits: two independent bits
+    # per row, determined by a common trace multiplier on two field words.
+    masks = [a for a in F4 if a]
+    bins = [[(mul(w[0], a) >> 1, mul(w[1], a) >> 1) for w in product(F4, repeat=2)] for a in masks]
+    worst = 4
+    for S in combinations(range(16), 4):
+        best = 0
+        for row in bins:
+            c = Counter(row[i] for i in S)
+            best = max(best, sum(t for t in c.values() if t <= 1))
+        worst = min(worst, best)
+    check(worst == 0)  # equality case: product of two identical two-point sets
+    # Adding all binary projections fixes that instance and every 4-set.
+    parity = [[bin(i & v).count("1") % 2 for i in range(16)] for v in range(1, 16)]
+    for S in combinations(range(16), 4):
+        check(any(sum(row[i] for i in S) == 2 for row in parity))
+
+
+def coherent_hash():
+    # Nonorthogonal coordinate system, Gram matrix [[1,c],[c,1]].
+    # The two basis vectors have rational cosine c. The choice makes all
+    # eigenvalue square roots of S+tau I on collision rational.
+    a = Q(65, 64)
+    tau = a * a - 1
+    c = a * a * Q(4 * 5 * (25 - 1), (25 + 1) ** 2)
+    G = ((1, c), (c, 1))
+    P = ((1, c), (0, 0))
+    R = ((0, 0), (c, 1))
+
+    def star(A):
+        return mm(mm(inverse(G), trans(A)), G)
+
+    def positive(A):
+        return psd(mm(G, A))
+
+    check(0 < c < 1 and P == star(P) and R == star(R))
+    check(mm(P, P) == P and mm(R, R) == R and mm(P, R) != mm(R, P))
+    S = add(P, R)
+    plus = scale(Q(1, 2), ((1, 1), (1, 1)))
+    minus = sub(I, plus)
+    hi, lo = a * Q(34, 26), a * Q(14, 26)
+    check(hi**2 == 1 + c + tau and lo**2 == 1 - c + tau)
+    H = add(scale(1 / hi, plus), scale(1 / lo, minus))
+    check(positive(H) and mm(mm(H, H), add(S, scale(tau, I))) == I)
+    coll = Q(1, 4096)
+
+    def collision_frequency(bits):
+        # Evaluate all binary matrices with one input column on two
+        # different inputs. The denominator is the actual sample size.
+        images = [(0, z) for z in range(1 << bits)]
+        return Q(sum(a == b for a, b in images), len(images))
+
+    measured = collision_frequency(12)
+    check(measured == coll and collision_frequency(11) != coll)
+    check(measured != Q(3, 4096))
+    bound = 4 * (tau + coll + coll / tau)
+    check(bound < Q(1, 4))
+
+    def reps(T, U):
+        return ((1 - coll, (scale(1 / a, T), O)), (coll, (mm(T, H), mm(U, H))))
+
+    def msum(K):
+        return add(*(mm(star(x), x) for x in K))
+
+    def diff2(K, target):
+        return msum(tuple(sub(k, h) for k, h in zip(K, target)))
+
+    for T, U in ((P, R), (R, P)):
+        single = other = O
+        for prob, K in reps(T, U):
+            M = msum(K)
+            check(positive(M) and positive(sub(I, M)))
+            if prob == coll:
+                check(M == mm(S, inverse(add(S, scale(tau, I)))))
+            single = add(single, scale(prob, diff2(K, (T, O))))
+            other = add(other, scale(prob, mm(sub(M, T), sub(M, T))))
+        for err in (single, other):
+            check(positive(err) and positive(sub(scale(bound, I), err)))
+        seq = O
+        for (p, K), (q, V) in product(reps(T, U), reps(U, T)):
+            paths = tuple(mm(b, a) for a, b in product(K, V))
+            seq = add(seq, scale(p * q, diff2(paths, (mm(U, T), O, O, O))))
+        check(positive(seq) and positive(sub(scale(4 * bound, I), seq)))
+        removed = (sub(I, T), mm(sub(I, U), T), mm(U, T))
+        check(add(*removed) == I and msum(removed) == I)
+        # After a noncommuting final effect, naive probability addition fails.
+        check(msum(tuple(mm(U, L) for L in removed)) != U)
+
+
+def cutoff_identities():
+    # Compute the integrals in (3d)-(3g) at rational powers.
+    # z is chosen so z^eps and z^beta are rational.
+    for k in (2, 3, 5, 12, 32):
+        ep = Q(1, k)
+        be = 2 - ep
+        K = be * ep / 2
+        atom = be / 2
+        for x in (Q(1, 4), Q(4, 5), Q(1)):
+            z = x**k
+            powb = x ** (2 * k - 1)
+            one = K * powb / be
+            tail = K * (1 / x - 1) / ep
+            mid = K * (1 - x ** (k - 1)) / (1 - ep)
+            check(one + z * z * (tail + atom) == powb)
+            check(one + z * (mid + atom) == (be * z - ep * powb) / (2 * (be - 1)))
+            check(K * z * x ** (k - 1) / (1 - ep) - one == ep * powb / (2 * (be - 1)))
+            check(K / (1 - ep) + atom <= 2)
+        check(4 * K / ep**2 + atom / ep <= 16 / ep)
+    ep = Q(1, 1 << 224)
+    rho = Q(1, 1 << 100)
+    check(256 * ep / rho == Q(1, 1 << 116))
+    check((1 + rho) / (1 - 256 * ep / rho) < 1 + Q(1, 1 << 96))
+    # A noncommuting finite check of the resolvent removal inequality.
+    for a, b in ((1, 9), (2, 11), (10, 30)):
+        A = ((a, 0), (0, b))
+        for B in (((5, 2), (2, 6)), ((4, -6), (-6, 9)), ((150, 12), (12, 1))):
+            check(psd(B) and mm(A, B) != mm(B, A))
+            for v in (Q(1, 2), Q(a), Q(5), Q(b), Q(b + 1)):
+                L = ((a * int(a <= v), 0), (0, b * int(b <= v)))
+                C = add(B, scale(v, I))
+                rankhi = int(a > v) + int(b > v)
+                lhs = tr(mm(A, inverse(add(C, A))))
+                rhs = tr(mm(L, inverse(C))) - rankhi - tr(mm(L, L)) / v**2
+                check(lhs >= rhs)
+
+
+def hash_geometry():
+    # Diagonal F0 and two noncommuting word blocks. Spectral
+    # decompositions have rational eigenvalues and projectors.
+    # Check the projected norm bound and the adjoint tail
+    # identity exactly, using rational 2^(-rt).
+    P = scale(Q(1, 25), ((9, 12), (12, 16)))
+    R = scale(Q(1, 25), ((9, -12), (-12, 16)))
+    E = ((1, 0), (0, 0))
+    # A+B: pick A,B=small I + large P,R and normalize.
+    A = scale(Q(1, 10), add(I, scale(3, P)))
+    B = scale(Q(1, 10), add(I, scale(3, R)))
+    F = add(A, B)
+    check(tr(F) == 1 and F[1][0] == 0 and mm(A, B) != mm(B, A))
+    # This scalar addition tests nested cuts. rotated_merge separately
+    # exercises the signed cross term with a change of eigenbasis.
+    C = scale(Q(1, 5), I)
+    # Merge A and C, leaving B separate. The common scalar
+    # normalization cancels in each spectral threshold.
+    T = add(F, C)
+    for z in (Q(1), Q(3, 4), Q(1, 2), Q(1, 4), Q(1, 8)):
+        p = pp = sq = cross = 0
+        for M, proj, lo, hi, projout, loout, hiout in (
+            (A, P, Q(1, 10), Q(4, 10), P, Q(3, 10), Q(6, 10)),
+            (B, R, Q(1, 10), Q(4, 10), R, Q(1, 10), Q(4, 10)),
+            (C, P, Q(2, 10), Q(2, 10), P, Q(3, 10), Q(6, 10)),
+        ):
+            for f, G in ((T[0][0], E), (T[1][1], sub(I, E))):
+                lim = f * z
+                L = add(scale(int(lo < lim), sub(I, proj)), scale(int(hi < lim), proj))
+                U = add(scale(int(loout < lim), sub(I, projout)), scale(int(hiout < lim), projout))
+
+                def inner(V, W):
+                    return tr(mm(G, mm(V, mm(M, W))))
+
+                p += inner(L, L)
+                pp += inner(U, U)
+                sq += inner(sub(L, U), sub(L, U))
+                cross += inner(U, sub(I, L))
+                check(psd(sub(scale(lim, I), mm(U, mm(M, U)))))
+        check(sq == p - pp + 2 * cross and sq >= 0 and cross == 0)
+
+
+def cutoff_chain():
+    # Exact spectral multipliers in a basis with Gram matrix diag(1,2).
+    # Two two-bit labels. Before normalization, the register density
+    # has spectrum 8,4. Its three first-word blocks need not commute.
+    E = ((1, 0), (0, 0))
+    G = ((1, 0), (0, 2))
+
+    def star(X):
+        return mm(mm(inverse(G), trans(X)), G)
+
+    P = scale(Q(1, 3), ((2, 2), (1, 1)))
+    R = scale(Q(1, 3), ((2, -2), (-1, 1)))
+    check(P == star(P) == mm(P, P) and R == star(R) == mm(R, R))
+    check(mm(P, R) != mm(R, P))
+    F = [(3, E), (2, sub(I, E))]
+
+    def dens(D):
+        return add(*(scale(1 << k, V) for k, V in D))
+
+    def act(left, right, cap):
+        # Left action on the amplitude, before normalization by length.
+        return add(
+            *(
+                scale(a - b if cap is None else min(cap, max(0, a - b)), mm(V, W))
+                for a, V in left
+                for b, W in right
+            )
+        )
+
+    def norm(X, D):
+        return tr(mm(mm(star(X), X), dens(D)))
+
+    def moment(left, right, cap):
+        return sum(
+            (1 << b) * (min(cap, max(0, a - b))) ** 2 * tr(mm(V, W))
+            for a, V in left
+            for b, W in right
+        )
+
+    children = []
+    for V in (P, R):
+        A = [(2, V), (0, sub(I, V))]
+        B = [[(0, V), (0, sub(I, V))]] + 3 * [[(0, V)]]
+        children.append((A, B))
+    children.append(([(1, E)], [[(1, E)]]))
+    check(add(*(dens(A) for A, _ in children)) == dens(F))
+    discrepancy = Q(0)
+    for A, blocks in children:
+        check(add(*(dens(B) for B in blocks)) == dens(A))
+        for B in blocks:
+            X, Y, Z = act(F, A, None), act(A, B, None), act(F, B, None)
+            check(norm(sub(add(X, Y), Z), B) == 0)
+            X, Y, Z = act(F, A, 1), act(A, B, 1), act(F, B, 2)
+            discrepancy += norm(sub(add(X, Y), Z), B)
+            check(norm(Z, B) == moment(F, B, 2))
+            check(norm(Y, B) == moment(A, B, 1))
+        check(norm(act(F, A, 1), A) == moment(F, A, 1))
+    check(discrepancy > 0)
+
+
+def project(a, b):
+    return scale(Q(1, a * a + b * b), ((a * a, a * b), (a * b, b * b)))
+
+
+def ordered_products():
+    P, R, T = project(1, 0), project(0, 1), project(3, 4)
+    check(mm(P, R) == O and mm(P, T) != mm(T, P))
+    check(mm(P, mm(T, R)) == ((0, Q(12, 25)), (0, 0)))
+    # Include sub-POVMs and unsharp effects. Sum over the honest answers.
+    tests = (
+        (P, R),
+        (T, sub(I, T)),
+        (scale(Q(1, 3), P), scale(Q(1, 2), T)),
+        (scale(Q(1, 5), I), scale(Q(4, 5), R)),
+    )
+    for l in (1, 2, 3, 4):
+        total = O
+        for seq in product(*tests[:l]):
+            W = I
+            for V in seq:
+                W = mm(W, V)
+            total = add(total, mm(trans(W), W))
+        check(psd(total) and psd(sub(I, total)))
+        check((total == I) == (l <= 2))
+    # For pure Schmidt rank d the dephasing comparison is sharp on
+    # the maximally entangled projector, in the span of the paired basis.
+    for d in (2, 3, 5):
+        pure = tuple((Q(1, d),) * d for _ in range(d))
+        diag = scale(Q(1, d), identity(d))
+        check(psd(sub(scale(d, diag), pure)))
+        check(not psd(sub(scale(d - 1, diag), pure)))
+
+
+def finite_game():
+    # Two honest bits. Four steered states, sum over x' equal to I/2
+    # for every x. The first query measurements are incompatible.
+    V = tuple(project(a, b) for a, b in ((1, 0), (3, 4), (4, 3), (5, 12)))
+    D = {}
+    for x in range(4):
+        D[x, 0] = scale(Q(1, 2), V[x])
+        D[x, 1] = scale(Q(1, 2), sub(I, V[x]))
+    vertices = tuple(product(range(2), repeat=2))
+    totals = Counter()
+    # The changed answer is one bit x' for both changed labels. Honest
+    # answer is x_t. This is a toy test of B1, not the field construction.
+    second_moment = p = fourth = sumsq = Q(0)
+    for (x, xp), D0 in D.items():
+        check(psd(D0) and add(D[x, 0], D[x, 1]) == scale(Q(1, 2), I))
+        effects = {}
+        for t, u in vertices:
+            W = V[t] if u == 0 else sub(I, V[t])
+            effects[t, u] = W if (xp ^ u) == ((x >> t) & 1) else O
+        A = scale(Q(1, 2), add(*effects.values()))
+        check(psd(A) and psd(sub(I, A)))
+        A2 = mm(A, A)
+
+        def mean(W):
+            return tr(mm(D0, W)) / 4
+
+        p += mean(A)
+        second_moment += mean(A2)
+        fourth += mean(mm(A2, A2))
+        for l in (1, 2, 3, 4):
+            for ix in product(vertices, repeat=l):
+                W = I
+                for i in ix:
+                    W = mm(W, effects[i])
+                norm2 = mean(mm(trans(W), W))
+                totals[ix] += norm2
+                if l == 2:
+                    sumsq += norm2
+    check(0 < p < 1 and fourth >= second_moment**2 >= p**4)
+    check(sumsq <= 4 * p)
+    for ix, z in totals.items():
+        check(0 <= z <= Q(2, 2 ** len({i[0] for i in ix})))
+        if any(a[0] == b[0] and a != b for a, b in zip(ix, ix[1:])):
+            check(z == 0)
+
+
+def address_dimension(mask):
+    bmask = 0b011011
+    return min(3, min(2, bin((mask & bmask)).count("1")) + bin((mask & ~bmask)).count("1"))
+
+
+def submasks(mask):
+    s = mask
+    while s:
+        yield s
+        s = (s - 1) & mask
+    yield 0
+
+
+def kernel_test():
+    q = 16
+    N = q**3
+    masks = tuple(range(64))
+
+    def project_to(row, mask):
+        return tuple(x for i, x in enumerate(row) if (mask >> i) & 1)
+
+    def same(row, other):
+        return sum(1 << i for i, (a, b) in enumerate(zip(row, other)) if a == b)
+
+    def regular(c):
+        return [
+            addresses(c, (i, j, k))
+            for i, j, k in product(range(q), range(1, q), range(q))
+            if k not in (0, 1, c)
+        ]
+
+    honest, changed = regular(2), regular(6)
+    dim = [address_dimension(m) for m in masks]
+    D = [16 ** bin(m).count("1") * q ** dim[m] for m in masks]
+    for rows in (honest, changed):
+        for m in masks:
+            # Keep one full tuple for each feasible m-projection.
+            reps = {project_to(r, m): r for r in rows}
+            bound = 0
+            for t in submasks(m):
+                count = Counter(project_to(r, t) for r in reps.values())
+                check(max(count.values()) <= q ** (dim[m] - dim[t]))
+                if t != m:
+                    bound += D[t] * q ** (dim[m] - dim[t])
+            check(bound < D[m])
+    # C_S evaluated at the pair of projected rows. Only their equality
+    # mask matters. Check inversion for all 4096 pairs of masks.
+    for e in masks:
+        C = [
+            sum(
+                (-1) ** (bin(s).count("1") - bin(t).count("1")) * D[t]
+                for t in submasks(s)
+                if (e & t) == t
+            )
+            for s in masks
+        ]
+        for f in masks:
+            check(sum(C[s] for s in submasks(f)) == D[f] * int((e & f) == f))
+    # Pick small disjoint parts to test the actual tensor witness on
+    # the 16-element field. Larger asymptotic sizes are proved on paper.
+    V = [honest[j::379][:4] for j in (0, 1)]
+    U = [[], []]
+    for r in changed:
+        if all(same(r, t) == 0 for t in U[0] + U[1]):
+            U[int(len(U[0]) == 4)].append(r)
+        if len(U[1]) == 4:
+            break
+    check(len(set(V[0] + V[1])) == 8 and len(U[1]) == 4)
+
+    def block(Vi, Ui):
+        deg = {u: sum(D[same(u, w)] for w in changed if w != u) for u in Ui}
+        check(max(deg.values()) + D[63] <= 2 * 17**6 * N)
+
+        def entry(a, b):
+            t, u = a
+            v, w = b
+            E = same(u, w)
+            value = D[E] * int((same(t, v) & E) == E)
+            if t == v:
+                value += deg[u] if u == w else -D[E]
+            return value
+
+        words = list(product(Vi, Ui))
+        W = tuple(tuple(entry(a, b) for b in words) for a in words)
+        check(psd(W) and sum(map(sum, W)) > tr(W))
+        nz = []
+        for i, j in product(range(len(W)), repeat=2):
+            check(W[i][j] >= 0)
+            if W[i][j]:
+                nz.append((words[i], words[j]))
+        return nz
+
+    cells = [block(*p) for p in zip(V, U)]
+    for (i, k), (j, l) in product(*cells):
+        word = (j, i, k, l)
+        for (a, x), (b, y) in combinations(word, 2):
+            check(a != b or x == y)
+            check(same(x, y) & ~same(a, b) == 0)
+
+
+def dyadic_profiles():
+    # B8 uses full-domain fiber sizes even inside the retained class.
+    # Test the extension estimate with nonuniform and repeated rows.
+    for d, h in product((1, 2, 3, 6, 12, 31), (1, 2, 3, 7)):
+        D = 8 * d
+        check(2 * ((1 + Q(1, D)) ** d - 1) < 1)
+        check(Q(d * 2 * h * (2 * h - 1), 2 * 4 * h * h * d) < Q(1, 2))
+        check(Q(1, 2 * (6 * h) ** h) >= Q(1, (12 * h) ** h))
+    for n in (31, 64, 127, 503):
+        rows = [(v % 11, (v * v % 19) // 3, (v // 7) % 13) for v in range(n)]
+        masks = range(8)
+
+        def key(r, m):
+            return tuple(x for i, x in enumerate(r) if (m >> i) & 1)
+
+        counts = [Counter(key(r, m) for r in rows) for m in masks]
+        classes = {}
+        for r in rows:
+            profile = tuple(1 << (counts[m][key(r, m)].bit_length() - 1) for m in masks)
+            classes.setdefault(profile, []).append(r)
+        for profile, part in classes.items():
+            for m in masks:
+                reps = {key(r, m): r for r in part}
+                check(max(Counter(key(r, m) for r in part).values()) < 2 * profile[m])
+                for t in submasks(m):
+                    multiplicity = Counter(key(r, t) for r in reps.values())
+                    check(max(multiplicity.values()) * profile[m] < 2 * profile[t])
+
+
+def walk_count():
+    # A nontrivial partial table on a Frobenius graph. Check the two
+    # counting injections and the equality forced by the honest slopes.
+    F = range(16)
+
+    def sq(x):
+        return field_product(x, x)
+
+    c = 2
+    other = sq(c)
+    A = tuple(range(1, 12))
+    B = tuple(range(1, 13))
+    E = {(a, b) for a in A for b in B if (a + 3 * b) % 5}
+    starts = {}
+    paths = Counter()
+    for x, y in product(A, repeat=2):
+        starts.setdefault(x ^ y, (x, y))
+    for diff, (a, end) in starts.items():
+        for b, pivot, d in product(B, A, B):
+            if all(x in E for x in ((a, b), (pivot, b), (pivot, d), (end, d))):
+                sums = (a ^ b, pivot ^ b, pivot ^ d, end ^ d)
+                paths[sums] += 1
+                check(sums[0] ^ sums[1] ^ sums[2] ^ sums[3] == diff)
+    check(max(paths.values()) == 1 and len(paths) > 1000)
+    for z in range(1, 16):
+        for a, b in E:
+            check(sq(a ^ field_product(z, b)) == sq(a) ^ field_product(sq(z), sq(b)))
+        fixed = {}
+        for a, b in product(A, B):
+            fixed.setdefault(a ^ field_product(z, b), (a, b))
+        triplets = {
+            (a ^ x, x ^ field_product(z, y), field_product(z, b ^ y))
+            for a, b in fixed.values()
+            for x, y in E
+        }
+        check(len(triplets) == len(fixed) * len(E))
+
+    def sumslope(z):
+        return {
+            (a ^ field_product(c, b), sq(a) ^ field_product(z, sq(b)))
+            for a, b in product(F, repeat=2)
+        }
+
+    check(len(sumslope(other)) == 16)
+    check(all(len(sumslope(z)) == 16**2 for z in F if z != other))
+
+
+def merger():
+    # Compare values and local disclosure order at toy widths. The trace
+    # ends when each parent has been computed. It does not model freshness.
+    def grow(X, z):
+        return tuple(ev(X[i : i + 3], z) for i in range(0, 12, 3))
+
+    def leaf(X, U, g):
+        V = ev(X, U[0])
+        t0 = ev(U, V)
+        t1 = ev(U, ev(X, t0))
+        return grow(X, (t0, t1)[g])
+
+    def merge(X, U, A, B):
+        return grow(X, ev(U, ev(B, ev(U, A[0]))))
+
+    def level(X, Y, U):
+        return grow(Y, ev(X, U[0]))
+
+    def doubled(g):
+        return tuple(k for v in g for k in (v, 1 - v))
+
+    def run(X, Y, z):
+        Z = grow(X, Y[0])
+        U = grow(Y, Z[0])
+        table = [tuple(leaf(X, U, g) for g in doubled(z))]
+        pools = [U]
+        while len(table[-1]) > 1:
+            U = level(X, Y, U)
+            pools.append(U)
+            a = table[-1]
+            table.append(tuple(merge(X, U, a[i], a[i + 1]) for i in range(0, len(a), 2)))
+        return table, pools
+
+    tests = [
+        (
+            tuple((i * i + 3 * i + u + (i % 3) * v) % 4 for i in range(12)),
+            tuple((i + (i // 2) * v + 2 * u) % 4 for i in range(12)),
+        )
+        for u, v in product(F4, repeat=2)
+    ]
+    advice = list(product((0, 1), repeat=3))
+    # Pad to 4 bits, so that the complete tree has 8 leaves.
+    advice = [g + (0,) for g in advice]
+
+    # Keep values and permissible views separate. Every instruction executes
+    # on its owner's store. A send copies one registered value to its peer.
+    # Readiness checks below concern disclosure order, even when two values
+    # accidentally agree. They are independent of the circuit evaluator run().
+    class Early(Exception):
+        pass
+
+    counts = Counter()
+
+    def replay(case, left, right, trace, withheld):
+        views = {"A": dict(left), "B": dict(right)}
+        log = []
+        for event in trace:
+            who, name, *source = event.split()
+            local = views[who]
+            peer = views["B" if who == "A" else "A"]
+            if source:
+                op, *args = source
+                vals = [local[arg] for arg in args]
+                fn = {"eval": ev, "grow": grow, "prefix": lambda a: a[0]}[op]
+                check(name not in local)
+                local[name] = fn(*vals)
+            else:
+                check(name in local and name not in peer)
+                need = withheld.get(name, ())
+                required_view = peer if name in ("ap", "Bp") else local
+                if not all(token in required_view for token in need):
+                    raise Early(name)
+                peer[name] = local[name]
+                log.append((who, name, frozenset(views["A"]), frozenset(views["B"])))
+        check(views["B"]["prime"] == views["A"]["prime"])
+        check("honest" in views["A"] and "honest" not in views["B"])
+        at = {name: (a, b) for _, name, a, b in log}
+        check("prime" in at["T"][1])
+        if case == "left":
+            check("ap" in at["a"][1] and "dp" in at["a"][0] and "ep" in at["d"][1])
+        if case == "right":
+            check("Bp" not in at["a"][1] and "d" in at["Bp"][1])
+        return views["A"]["honest"], views["B"]["prime"]
+
+    def exercise(case, left, right, steps, gates, early, before, expected):
+        trace = steps.split("|")
+        check(replay(case, left, right, trace, gates) == expected)
+        counts[case] += 1
+        # Move a locally available transmission across a conditioning boundary.
+        trace.remove(early)
+        trace.insert(trace.index(before), early)
+        try:
+            replay(case, left, right, trace, gates)
+        except Early as err:
+            check(err.args == (early.split()[1],))
+            counts["rejected"] += 1
+        else:
+            raise ArithmeticError("accepted premature disclosure")
+
+    for i, (X, Y) in enumerate(tests):
+        Xp, Yp = tests[(3 * i + 1) % len(tests)]
+        for g, gp in product(advice, repeat=2):
+            if g == gp:
+                continue
+            j = next(
+                k for k, (a, b) in enumerate(zip(doubled(g), doubled(gp))) if (a, b) == (1, 0)
+            )
+            old, U = run(X, Y, g)
+            new, Up = run(Xp, Yp, gp)
+            exercise(
+                "leaf",
+                dict(X=X, Xp=Xp),
+                dict(U=U[0], Up=Up[0]),
+                "B u prefix U|B u|A V eval X u|B up prefix Up|B up|A Vp eval Xp up|"
+                "A V|B t0 eval U V|A Vp|B tp eval Up Vp|B t0|A b eval X t0|"
+                "B tp|A prime grow Xp tp|A b|B T eval U b|A prime|B T|A honest grow X T",
+                {"T": ("prime",), "b": ("tp",), "t0": ("Vp",)},
+                "B T",
+                "A prime",
+                (old[0][j], new[0][j]),
+            )
+            for k in range(1, len(U)):
+                j, side = divmod(j, 2)
+                A, B = old[k - 1][2 * j : 2 * j + 2]
+                Ap, Bp = new[k - 1][2 * j : 2 * j + 2]
+                left = dict(X=X, Xp=Xp, A=A, Ap=Ap, B=B, Bp=Bp)
+                right = dict(U=U[k], Up=Up[k])
+                start = (
+                    "B u prefix U|B u|B up prefix Up|B up|A V eval X u|"
+                    "A Vp eval Xp up|A a prefix A|A ap prefix Ap|"
+                )
+                end = (
+                    "B tp|A prime grow Xp tp|A e|B T eval U e|A prime|A V|A Vp|"
+                    "B T|A honest grow X T"
+                )
+                gates = {"T": ("prime", "V", "Vp"), "e": ("tp",)}
+                if side == 0:
+                    middle = (
+                        "A ap|B dp eval Up ap|B dp|A a|B d eval U a|A ep eval Bp dp|"
+                        "A ep|B d|A e eval B d|B tp eval Up ep|"
+                    )
+                    gates.update(a=("dp",), d=("ep",))
+                    exercise(
+                        "left",
+                        left,
+                        right,
+                        start + middle + end,
+                        gates,
+                        "A a",
+                        "B dp",
+                        (old[k][j], new[k][j]),
+                    )
+                else:
+                    middle = (
+                        "A a|B d eval U a|A ap|A Bp|B dp eval Up ap|B ep eval Bp dp|"
+                        "B tp eval Up ep|B d|A e eval B d|"
+                    )
+                    gates.update(ap=("d",), Bp=("d",))
+                    exercise(
+                        "right",
+                        left,
+                        right,
+                        start + middle + end,
+                        gates,
+                        "A Bp",
+                        "B d eval U a",
+                        (old[k][j], new[k][j]),
+                    )
+    check(counts == {"leaf": 896, "left": 1856, "right": 832, "rejected": 3584})
+    print("Ordered transmissions", dict(counts))
+
+
+def hardy():
+    # b=1 on [1/4,1]. With epsilon=1/2 and q=y^2 the primitive
+    # is y^2-1/4 for y>=1/2. Integrate the resulting Laurent monomials.
+    def integral(terms):
+        return sum(c * (1 - Q(1, 2) ** (j + 1)) / (j + 1) for j, c in terms)
+
+    poly = [(2, 1), (0, -Q(1, 4))]
+    lhs = integral([(i + j - 2, 2 * a * b) for i, a in poly for j, b in poly])
+    rhs = integral([(2, 2)])
+    check((lhs, rhs) == (Q(5, 24), Q(7, 12)) and 0 < lhs < 16 * rhs)
+    check(integral([(i + j - 2, 2 * a * b) for i, a in poly for j, b in poly if i == j]) != lhs)
+
+
+def rotated_merge():
+    # Derive the low spectral projectors from the matrices. A and C
+    # are rank one. The merged low line is different from both.
+    A = scale(Q(3, 10), project(1, 0))
+    C = scale(Q(3, 10), project(3, 4))
+    B = sub(scale(Q(1, 2), I), add(A, C))
+
+    def low(X, lo, hi):
+        check(0 <= lo < Q(1, 4) < hi)
+        P = scale(1 / (hi - lo), sub(scale(hi, I), X))
+        check(mm(P, P) == P and trans(P) == P and tr(P) == 1)
+        check(mm(X, P) == scale(lo, P))
+        return P
+
+    merged = low(add(A, C), Q(3, 25), Q(12, 25))
+    keep = low(B, Q(1, 50), Q(19, 50))
+    check(all(mm(X, merged) != mm(merged, X) for X in (A, C)))
+    old = new = error = cross = 0
+    for M, L, U in (
+        (A, low(A, 0, Q(3, 10)), merged),
+        (B, keep, keep),
+        (C, low(C, 0, Q(3, 10)), merged),
+    ):
+
+        def form(P, R):
+            return tr(mm(P, mm(M, R)))
+
+        old += form(L, L)
+        new += form(U, U)
+        error += form(sub(L, U), sub(L, U))
+        cross += form(U, sub(I, L))
+    check((old, new, error, cross) == (Q(1, 50), Q(7, 50), Q(3, 25), Q(3, 25)))
+    check(error == old - new + 2 * cross and error != old - new)
+
+
+def resource_margin():
+    # Use ordinary integers near floor changes. The height and t0 are
+    # factored out to isolate losses from the two downward roundings.
+    for G in (100, 121, 144, 289):
+        den = 2**1024 * G**3
+        for r in (2**115, 2**127):
+            for n in (8 * r * den, 9 * r * den + 1, 16 * r * den - 1, 16 * r * den):
+                budget = n // den
+                block = 1 << ((budget // 8).bit_length() - 1)
+                seed = block // (1 << 114)
+                check(Q(n, 2**1132 * G**3) <= 2048 * seed)
+                if n == 16 * r * den - 1:
+                    check(Q(n, 2**1130 * G**3) > 2048 * seed)
+                steps = max(0, clog((8 * budget + seed - 1) // seed))
+                check(steps <= 122 and seed << steps >= 8 * budget > seed << (steps - 1))
+    # Check how much the restriction on the initial state costs on
+    # positive effects. An idle purification is not counted.
+    for seed in (1, 2, 8):
+        # The smaller surrogate M=4096s in the second summand
+        # increases the error relative to the actual M=2^40 s.
+        sep = Q(1, 2 ** (4096 * seed)) + Q(1, 2 ** (58 * 4096 * seed))
+        check(2 ** (2048 * seed) * sep <= Q(1, 2 ** (31 * seed)) < 2 ** (4096 * seed) * sep)
+
+
+def normalized_marginal():
+    # X is private, K=X, F=1. Encrypt a fixed bit by one-time pad.
+    # The observable joint law is restored after selection. Keeping X
+    # would separate the two experiments, even with total mass one.
+    def law(fresh):
+        out = Counter()
+        for x, k, c in product(range(2), repeat=3):
+            mass = Q(1, 8) if fresh else Q(int(x == k), 4)
+            out[x, k, c] += mass * 2 * int(c == k)
+        return out
+
+    real, ideal = law(False), law(True)
+
+    def retain(a):
+        return {(k, c): sum(a[x, k, c] for x in range(2)) for k, c in product(range(2), repeat=2)}
+
+    check(sum(real.values()) == sum(ideal.values()) == 1 and retain(real) == retain(ideal))
+    check(
+        [sum(a[x, x, c] for x, c in product(range(2), repeat=2)) for a in (real, ideal)]
+        == [1, Q(1, 2)]
+    )
+    # An auxiliary event C=X distinguishes global from restricted mass.
+    # It is a selection example, separate from the F=1 marginal check.
+    before = Q(sum(int(c == x) for x, c in product(range(2), repeat=2)), 4)
+    after = sum(real[x, k, x] for x, k in product(range(2), repeat=2))
+    check(before == Q(1, 2) and after == 1)
+
+
+def prefix_pruning():
+    # Each row of these two 4-bit functions is restricted by 3 leading bits.
+    # The integer cutoff is m-gamma*m=3. Remaining support >= 2^h.
+    n, h, m, g, D, c = 13, 5, 4, 1, 2, 3
+    check((1 << (n - D * c)) * (1 - Q(D * (1 << g), 1 << c)) >= (1 << h))
+    rows = [
+        lambda x: (x & 14) | int(x < 128 and x % 2 == 0),
+        lambda x: ((x >> 3) & 14) | int(128 <= x < 256 and x % 2 == 0),
+    ]
+
+    def code(x):
+        return tuple(f(x) >> (m - c) for f in rows)
+
+    counts = Counter(code(x) for x in range(1 << n))
+    key = max(counts, key=counts.get)
+    S = [x for x in range(1 << n) if code(x) == key]
+    start = len(S)
+    while True:
+        drop = None
+        for f in rows:
+            for z, k in Counter(f(x) for x in S).items():
+                if (k << (m - g)) <= start:
+                    drop = (f, z)
+                    break
+            if drop:
+                break
+        if not drop:
+            break
+        f, z = drop
+        S = [x for x in S if f(x) != z]
+    check(len(S) == start - 2 and len(S) >= (1 << h))
+    for f in rows:
+        check(all(k * (1 << (m - g)) > len(S) for k in Counter(f(x) for x in S).values()))
+
+
+def operator_family(radix):
+    # Certified rational enclosures. Work with base-two log spectra,
+    # never materializing 2^a for the largest exponents.
+    def atan_inv(m):
+        x = Q(1, m)
+        n = 64
+        val = sum((-1) ** i * x ** (2 * i + 1) / (2 * i + 1) for i in range(n))
+        return val, val + x ** (2 * n + 1) / (2 * n + 1)
+
+    al, au = atan_inv(5)
+    bl, bu = atan_inv(239)
+    pl, pu = 16 * al - 4 * bu, 16 * au - 4 * bl
+    # ln 2 = 2 atanh(1/3).
+    l2 = sum(Q(2, 3 ** (2 * i + 1) * (2 * i + 1)) for i in range(96))
+    u2 = l2 + Q(3, 3**193)
+    check(3 < pl < pu < Q(22, 7) and 0 < l2 < u2 < 1)
+    check(max(pu - pl, u2 - l2) < Q(1, 10**88))
+
+    def apply(v, c, s):
+        y = [Q(0)] * (1 + len(v))
+        h = Q(0)
+        for i in reversed(range(len(v))):
+            y[i + 1] = c * v[i] - s * h
+            h = s * v[i] + c * h
+        y[0] = h
+        return tuple(y)
+
+    def sqbounds(l, u):
+        check(l <= u)
+        return (min(l * l, u * u) if l * u > 0 else 0, max(l * l, u * u))
+
+    def report_nearest_lower(x):
+        t = int(x * 10**12)
+        return "%d.%012d" % divmod(t, 10**12)
+
+    print("Log-scale ratio", radix, "/ output dimension / log2(max eigenvalue) / lower bound")
+    for J in range(1, 16):
+        z = Q(1, 16 * J)
+        c, s = (1 - z * z) / (1 + z * z), 2 * z / (1 + z * z)
+        check(c * c + s * s == 1 and c**J >= Q(127, 128))
+        T = trans(tuple(apply(v, c, s) for v in identity(J)))
+        check(mm(trans(T), T) == identity(J))
+        # Each cumulative tail difference is the rank-one outer
+        # product of the transfer coefficients. This proves the order.
+        for j in range(J):
+            h = tuple(s * c ** (i - j) if i >= j else Q(0) for i in range(J))
+            lhs = sub(
+                mm(trans(identity(J)[j:]), identity(J)[j:]), mm(trans(T[j + 1 :]), T[j + 1 :])
+            )
+            check(lhs == mm(trans((h,)), (h,)))
+        # The same v up to a common scale as in (A).
+        v = tuple(Q(1, radix**i) for i in range(J))
+        y = apply(v, c, s)
+        a = tuple(128 * radix**i for i in range(J))
+        lo, hi = [Q(0)], [Q(0)]
+        slo, shi = [Q(0)], [Q(0)]
+        for k in a:
+            # Alternating series for ln(1+u) and f2(u). Capping
+            # tiny u at 2^-384 bounds all discarded tails.
+            u = Q(1, 1 << min(k, 384))
+            w = u if k <= 384 else Q(0)
+            lo.append(k * l2 + w - w * w / 2)
+            hi.append(k * u2 + u)
+            slo.append((k * l2) ** 2 + pl**2 / 3 - 2 * u)
+            shi.append((k * u2) ** 2 + pu**2 / 3 - 2 * w + w * w / 2)
+        nl = nu = dl = du = Q(0)
+        for i, row in enumerate(T):
+            l = u = Q(0)
+            for j, r in enumerate(row):
+                coef = r * v[j]
+                l += coef * (lo[j + 1] if coef >= 0 else hi[j + 1])
+                u += coef * (hi[j + 1] if coef >= 0 else lo[j + 1])
+            l -= y[i] * (hi[i] if y[i] >= 0 else lo[i])
+            u -= y[i] * (lo[i] if y[i] >= 0 else hi[i])
+            aa, bb = sqbounds(l, u)
+            nl += aa
+            nu += bb
+            if i:
+                h = sum(s * c ** (j + 1 - i) * v[j] for j in range(i - 1, J))
+                dl += (slo[i] - shi[i - 1]) * h * h
+                du += (shi[i] - slo[i - 1]) * h * h
+        check(dl > 0 and du >= dl and nl > 0)
+        lower, upper = nl / du, nu / dl
+        check(upper - lower < Q(1, 10**65))
+        check(lower > Q(49, 100) * J)
+        if J in (1, 2, 3, 4, 7, 11, 15):
+            print(J + 1, a[-1], report_nearest_lower(lower))
+    check(J == 15 and len(T) == 16 and len(T[0]) == 15)
+    if radix == 4:
+        check(lower > Q(932989985, 100000000) and upper < Q(933, 100))
+    else:
+        check(radix == 8 and lower > Q(118652, 10000) and upper < Q(118653, 10000))
+    # Complete by allowing an incoming carry on the last rotation.
+    last = (c**J,) + tuple(-s * c ** (J - j) for j in range(1, J + 1))
+    unitary = tuple(row + (entry,) for row, entry in zip(T, last))
+    check(mm(trans(unitary), unitary) == identity(J + 1))
+    for j in range(J):
+        h = tuple(s * c ** (i - j) if i >= j else Q(0) for i in range(J)) + (c ** (J - j),)
+        tail = identity(J + 1)[j:]
+        diff = sub(mm(trans(tail), tail), mm(trans(unitary[j + 1 :]), unitary[j + 1 :]))
+        check(diff == mm(trans((h,)), (h,)))
+
+
+def operator_witnesses():
+    for spacing in (4, 8):
+        operator_family(spacing)
+
+
+def two_query():
+    # Toy family: L_r(A,B)=A+rB over GF(4). Distinct queries have
+    # stacked rank four. The changed set of queries below is constant.
+    # Then different honest queries form conflict edges for B=2.
+    F = [tuple(x ^ mul(r, y) for x, y in product(F4, repeat=2)) for r in F4]
+
+    def pairrank(M, N):
+        return clog(len(set(zip(M, N))))
+
+    check(all(pairrank(F[r], F[t]) == (2 if r == t else 4) for r, t in product(F4, repeat=2)))
+
+    def graph(P, Q, B):
+        rows = list(product(F4, repeat=2))
+        return tuple(
+            tuple(
+                (r, u) != (t, v) and (r == t or pairrank(P[r], P[t]) - pairrank(Q[u], Q[v]) >= B)
+                for t, v in rows
+            )
+            for r, u in rows
+        )
+
+    constant = [F[0]] * 4
+    edge = graph(F, constant, 2)
+    H = scale(0, identity(16))
+    check(psd(H) and all(H[i][i] <= 0 for i in range(16)))
+    check(all(edge[i][j] or H[i][j] == -1 for i, j in product(range(16), repeat=2) if i != j))
+    # Any invertible change of input coordinates preserves all pair ranks.
+    Fp = [tuple(mul(2, x) ^ mul(r, y ^ x) for x, y in product(F4, repeat=2)) for r in F4]
+    edge = graph(F, Fp, 1)
+    check(all(not edge[5 * i][5 * j] for i, j in product(F4, repeat=2)))
+    for K in (1, 2, 3):
+        check(4 * (K - 1) - 4 * 3 < 0)
+    # Check sum_{a,b} P_b P_a^2 P_b <= I for two incompatible
+    # sub-POVMs. The order of the factors matters.
+    P = ((1, 0), (0, 0))
+    R = scale(Q(1, 25), ((9, 12), (12, 16)))
+    check(mm(P, R) != mm(R, P))
+    for p, q in product((Q(1, 3), Q(1)), repeat=2):
+        A = (P, scale(p, sub(I, P)))
+        B = (R, scale(q, sub(I, R)))
+        S = add(*(mm(mm(y, mm(x, x)), y) for x, y in product(A, B)))
+        check(psd(S) and psd(sub(I, S)))
+    # The parameter arithmetic is conditional. No existence test
+    # for matrices indexed by exponentially many advice strings.
+    print("Conditional two-query criterion only. A  C0  u  log2(J/u)  p-offset  b-offset")
+    for A, C0 in product((8, 16, 1024), (4, 32, 1024)):
+        G = (A + C0) ** 2
+        c0 = 12 + 3 * clog(C0)
+        v = clog(A + C0)
+        u = 1056 + clog(G**4) + 100 + c0
+        J = u << (342 + c0)
+        check(u <= 1200 + 12 * v and J <= u << (356 + 3 * v))
+        shifts = []
+        for logL in (1023, 2047, 4095):
+            L = 1 << logL
+            q = L - 1024 - clog(G**3)
+            R = q - 3
+            m = R - 10 * J - 40 * u
+            d = m - 14
+            s = d - 48
+            p = s - 12
+            steps = q + 3 - s + int(G & (G - 1) != 0)
+            check(steps <= 10 * J + 40 * u + 80)
+            check(A * (256 * steps + 16) < (1 << 1020) * G**3)
+            M = L - R
+            D = M + J + 1 + J * clog(C0 + 1) + 2 * (402 + 40 * u + 2 * J) + R - m
+            alpha = 1054 + clog(G**4)
+            bmin = min(m - alpha - 12, L - alpha - 6 - D)
+            check(bmin > 2 * logL and p > 2 * logL)
+            check(max(m + 1, L - alpha + 1 - 6, M + R - alpha + 1 + 3, R) <= q - 2)
+            check(s + 16 < d - 20 and s + 18 < L)
+            shifts.append((L - p, L - bmin))
+        check(len(set(shifts)) == 1)
+        if C0 == 4:
+            print(A, C0, u, 342 + c0, *map(offset_units, shifts[0]))
+    # (C) with log N=256s, log K=224s, B=4096s. If p0>2^-31s
+    # then both terms divided by p0^2 add to strictly less than one.
+    check(224 - 256 + 31 <= -1 and 224 + 2 * 256 - 4096 // 2 + 62 < -1)
+    check(31 - Q(32, 4096) - 2 >= 28)
+
+
+def plane_obstruction():
+    # Direct check of all three-by-three eigenvalue products.
+    for q in (2, 4, 8, 16, 32, 64, 128):
+        for l in range(1, q + 1):
+            d = l * (q - 1)
+            e = q * q - 1 - d
+            eigen = ((d, e), (q - l, -1 - q + l), (-l, l - 1))
+            for (a, b), (c, f) in product(eigen, repeat=2):
+                z = 1 + Q(a * c, d) + Q(b * f, e)
+                check(z > 0 if (a, b) == (c, f) else z == 0)
+
+    # Different four-slope lists in the plane of order four.
+    def typ(g, r, t):
+        if r == t:
+            return 0
+        x, y = r[0] ^ t[0], r[1] ^ t[1]
+        return 1 if 0 in (x, y, x ^ y, x ^ mul(g, y)) else 2
+
+    P = tuple(product(F4, repeat=2))
+    check(any(typ(2, r, t) != typ(3, r, t) for r, t in product(P, repeat=2)))
+    size = (1, 12, 3)
+    for r, u in product(P, repeat=2):
+        counts = [0, 0, 0]
+        for t, v in product(P, repeat=2):
+            k = typ(2, r, t)
+            if k == typ(3, u, v):
+                check(not (r == t and u != v))
+                counts[k] += 1
+        check(counts == [d * d for d in size])
+        check(sum(Q(z, d) for z, d in zip(counts, size)) == len(P))
 
 
 def parity(x):
@@ -24,13 +1721,6 @@ def parity(x):
 
 def sign(bit):
     return 1 - 2 * bit
-
-
-def xor_sum(seq):
-    ans = 0
-    for x in seq:
-        ans ^= x
-    return ans
 
 
 @lru_cache(None)
@@ -52,17 +1742,6 @@ def field(b):
     return tuple(tuple(multiply(x, y) for y in range(n * n)) for x in range(n * n))
 
 
-@lru_cache(None)
-def trace_bit(b, x):
-    m = field(b)
-    ans = 0
-    for _ in range(b):
-        ans ^= x
-        x = m[x][x]
-    check(ans < 2)
-    return ans
-
-
 def words(w, b, bits):
     return [(w >> i) & ((1 << b) - 1) for i in range(0, bits, b)]
 
@@ -76,115 +1755,6 @@ def evaluate(m, coeff, x):
 
 def extract(m, coeff, s, multiplier, output):
     return m[evaluate(m, coeff, s)][multiplier] & ((1 << output) - 1)
-
-
-def fields_and_lists():
-    products = 0
-    for b in (1, 2, 4, 8):
-        m = field(b)
-        q = 1 << b
-        check(trace_bit(b, q // 2) == 1)
-        for x in range(q):
-            check(m[x][x] ^ x != q // 2)
-            check(sorted(m[x]) == (list(range(q)) if x else [0] * q))
-            for y in range(q):
-                check(m[x][y] == m[y][x])
-                check(trace_bit(b, x ^ y) == trace_bit(b, x) ^ trace_bit(b, y))
-                for j in range(b):
-                    z = 1 << j
-                    check(m[x][y ^ z] == m[x][y] ^ m[x][z])
-                    check(m[x][m[y][z]] == m[m[x][y]][z])
-                products += 1
-    # The common one-bit list, with reduced field sizes and exact sign sums.
-    m, sub = field(4), field(2)
-    cases = 0
-    for w in range(1, 256):
-        P = words(w, 4, 8)
-        dots = 0
-        zeroes = 0
-        for a in range(16):
-            z = evaluate(m, P, a)
-            for b in range(4):
-                v = evaluate(sub, words(z, 2, 4), b)
-                zeroes += int(not v)
-                dots += sum(sign(trace_bit(2, u)) for u in sub[v])
-        check(dots == 4 * zeroes and zeroes <= 4 + 16)
-        cases += 1
-    # Weak design, including within-grid and between-grid overlaps.
-    q = 16
-    grids = 0
-    previous = []
-    remain = 257
-    while remain:
-        size = (remain + 3) // 4
-        for index in range(size):
-            coeff = words(index, 4, 12)
-            row = {(grids, a, evaluate(m, coeff, a)) for a in range(q)}
-            check(sum(1 << len(row & other) for other in previous) < 257)
-            previous.append(row)
-        grids += 1
-        remain -= size
-    check((products, cases, grids, len(previous)) == (65812, 255, 17, 257))
-    return dict(products=products, list_differences=cases, design_grids=grids)
-
-
-# Exact symmetric matrices on a two-dimensional real Hilbert space.
-I = (1, 0, 0, 1)
-O = (0, 0, 0, 0)
-X = (0, 1, 1, 0)
-Z = (1, 0, 0, -1)
-
-
-def add(*args):
-    return tuple(map(sum, zip(*args))) if args else O
-
-
-def times(t, a):
-    return tuple(t * x for x in a)
-
-
-def sub(a, b):
-    return add(a, times(-1, b))
-
-
-def mul(a, b):
-    w, x, y, z = a
-    d, e, f, g = b
-    return (w * d + x * f, w * e + x * g, y * d + z * f, y * e + z * g)
-
-
-def adj(a):
-    return (a[0], a[2], a[1], a[3])
-
-
-def sq(a):
-    return mul(adj(a), a)
-
-
-def sandwich(a, b):
-    return mul(adj(a), mul(b, a))
-
-
-def inv(a):
-    det = a[0] * a[3] - a[1] * a[2]
-    check(det)
-    return times(Q(1) / det, (a[3], -a[1], -a[2], a[0]))
-
-
-def tr(a):
-    return a[0] + a[3]
-
-
-def psd(a):
-    return a[1] == a[2] and min(a[0], a[3]) >= 0 and a[0] * a[3] >= a[1] * a[2]
-
-
-def projector(a, bit=0):
-    return times(Q(1, 2), add(I, times(sign(bit), a)))
-
-
-def bell(a, b):
-    return Q(1, 2) * tr(mul(adj(a), b))
 
 
 def check_psd_integer(a):
@@ -209,324 +1779,7 @@ def check_psd_integer(a):
                     a[i][j] //= divisor
 
 
-def entropy_projection():
-    # Four cq blocks, two eigenvalues each, opposite off-diagonal entries.
-    # The marginal and the individual matrices have different eigenbases.
-    rows = []
-    for j in range(4):
-        P = (Q(9, 25), Q(12 * sign(j & 1), 25), Q(12 * sign(j & 1), 25), Q(16, 25))
-        if j >= 2:
-            P = projector(Z, j & 1)
-        check(sq(P) == P and tr(P) == 1)
-        rows.append([(Q(7, 32), P), (Q(1, 32), sub(I, P))])
-    A = [add(*(times(p, U) for p, U in row)) for row in rows]
-    R = add(*A)
-    check(R[1] == 0 and R[0] != R[3] and tr(R) == 1)
-    check(mul(A[0], R) != mul(R, A[0]))
-    tail, lost, moment = Q(), Q(), Q()
-    retained = []
-    # Dyadic deletion with threshold 2^2.
-    for row in rows:
-        new = O
-        for p, U in row:
-            h = 0
-            while (1 << (h + 1)) * p <= 1:
-                h += 1
-            check(Q(1, 2 << h) < p <= Q(1, 1 << h))
-            keep = O
-            for j in (0, 1):
-                T = projector(Z, j)
-                f = R[3 * j]
-                prob = p * tr(mul(U, T))
-                moment += prob * f / p
-                tail += prob * int(f < 4 * p)
-                if f >= Q(4, 2 << h):
-                    keep = add(keep, T)
-                else:
-                    lost += prob
-            new = add(new, times(p, sandwich(keep, U)))
-        check(psd(new) and psd(sub(R, new)))
-        retained.append(new)
-    check((moment, lost, tail) == (4, Q(301, 800), Q(7, 8)))
-    check(1 - tr(add(*retained)) == lost <= tail)
-    # Noncommuting CQ smoothing and exact cutoff in the tree descent.
-    heavy = [row[0][1] for row in rows]
-    compressed = [sandwich(p, a) for p, a in zip(heavy, A)]
-    check(psd(sub(R, add(*compressed))))
-    check(tr(add(*compressed)) == Q(7, 8))
-    check(sum(tr(mul(p, add(*compressed))) for p in heavy) <= 4 * max(R[0], R[3]))
-    return dict(spectral_tail=str(tail), deleted=str(lost), exp_moment=str(moment))
-
-
-def small_tree():
-    # Two levels of binary branching, two-bit leaves. All nonzero
-    # common linear forms on the children. Count all 2-point inputs.
-    def indices(x):
-        a = [x & 15, x >> 4]
-        return tuple(tuple(parity(y & mask) for y in a) for mask in range(1, 16)) + tuple(
-            (parity((w & 3) & mask), parity((w >> 2) & mask))
-            for w in a
-            for mask in range(1, 4)
-        )
-
-    h = [indices(x) for x in range(256)]
-    hist = Counter()
-    for i in range(256):
-        for j in range(i):
-            different = sum(x != y for x, y in zip(h[i], h[j]))
-            check(different >= 10)
-            hist[different] += 1
-    # All linear two-planes through zero. For a translate of any one
-    # of them the image sizes agree, by linearity of every row.
-    planes = {tuple(sorted((a, b, a ^ b))) for a in range(1, 256) for b in range(1, a)}
-    perfect = 0
-    for plane in planes:
-        full = max(len({h[z][idx] for z in (0,) + plane}) for idx in range(len(h[0])))
-        check(full in (2, 4))
-        perfect += int(full == 4)
-    check(sum(hist.values()) == 32640)
-    check(len(planes) == 10795 and perfect == 10786)
-    # A two-shell entropy upper bound, expressed in bits without logs
-    # by choosing power-of-two ranks and using one bit for the flag.
-    for p in (Q(), Q(1, 37), Q(1, 2), Q(1)):
-        log_dim, width, loss = 5, 16, Q(1, 8)
-        high = log_dim + (1 - loss) * width
-        full = log_dim + width
-        bound = 1 + (1 - p) * high + p * full
-        check(bound == 1 + high + p * loss * width <= 1 + high + p * width)
-    return dict(pairs=sum(hist.values()), planes=len(planes), full_row=perfect)
-
-
-def hash_and_coherence():
-    # Sum of the four projectors is 2I. The sum in each selected
-    # hash cell can fail to commute with the desired projector.
-    projectors = [projector(Z), projector(X), projector(Z, 1), projector(X, 1)]
-    check(add(*projectors) == times(2, I))
-    tau = Q(1, 8)
-    pairs = 0
-    noncommuting = 0
-    for J, pj in enumerate(projectors):
-        error, collisions = O, O
-        for a, b in product(range(16), repeat=2):
-            g = [0, a, b, a ^ b]
-            S = add(*(p for i, p in enumerate(projectors) if g[i] == g[J]))
-            noncommuting += int(mul(S, pj) != mul(pj, S))
-            collisions = add(collisions, sub(S, pj))
-            reg = add(S, times(tau, I))
-            M = mul(S, inv(reg))
-            check(psd(M) and psd(sub(I, M)) and psd(sub(M, times(1 / (1 + tau), pj))))
-            check(add(M, times(tau, inv(reg))) == I)
-            # Squared error of the inverse-square-root instrument on
-            # the range of pj by a rational lower bound on the overlap.
-            deficit = tau + tr(mul(pj, sub(S, pj)))
-            check(1 / (1 + deficit) >= (max(0, 1 - deficit / 2)) ** 2)
-            error = add(error, sq(sub(M, pj)))
-            pairs += 1
-        check(times(Q(1, 256), collisions) == times(Q(1, 16), sub(times(2, I), pj)))
-        mean = times(Q(1, 256), error)
-        slack = sub(times(Q(1, 8), I), mean)
-        check(psd(slack) and slack[0] * slack[3] > slack[1] ** 2)
-        if J == 0:
-            check(mean == (Q(80344, 6245001), 0, 0, Q(4263799, 37470006)))
-    check((pairs, noncommuting) == (1024, 120))
-    # Evaluate F_l itself at a collision with rational square roots.
-    # The two rank-one ranges have overlap 3/5. Eigenvalues of S
-    # are 8/5 and 2/5. Adding 9/100 gives (13/10)^2 and (7/10)^2.
-    pair = [projector(Z), (Q(9, 25), Q(12, 25), Q(12, 25), Q(16, 25))]
-    S = add(*pair)
-    high = times(Q(5, 6), sub(S, times(Q(2, 5), I)))
-    check(sq(high) == high and tr(high) == 1)
-    reg = add(S, times(Q(9, 100), I))
-    root = add(times(Q(13, 10), high), times(Q(7, 10), sub(I, high)))
-    check(psd(root) and sq(root) == reg)
-    F = [mul(p, inv(root)) for p in pair]
-    M = add(*map(sq, F))
-    check(M == mul(S, inv(reg)) and psd(sub(I, M)))
-    check(sq(F[0]) != mul(F[0], adj(F[0])))
-    for j in range(2):
-        e = pair[j]
-        direct = add(*(sq(sub(v, e if j == l else O)) for l, v in enumerate(F)))
-        overlap = tr(mul(e, F[j]))
-        check(tr(mul(direct, e)) == 1 + tr(mul(e, M)) - 2 * overlap)
-        check(overlap**2 * tr(mul(e, reg)) >= 1)
-        check(tr(mul(direct, e)) <= Q(9, 100) + tr(mul(e, pair[1 - j])))
-    # Identity (24) and the cross term resulting from a later effect.
-    orders = coherent = 0
-    for pj, q1, q2, T in permutations(projectors):
-        pieces = [pj, mul(q1, sub(I, pj)), mul(sub(I, q1), sub(I, pj))]
-        pieces = pieces[:2] + [mul(q2, pieces[2]), mul(sub(I, q2), pieces[2])]
-        check(add(*pieces) == I and add(*(sq(v) for v in pieces)) == I)
-        all_terms = add(*(mul(adj(v), mul(T, u)) for v in pieces for u in pieces))
-        check(all_terms == T)
-        coherent += int(add(*(sandwich(v, T) for v in pieces)) != T)
-        orders += 1
-    check(orders == coherent == 24)
-
-    # Two orthogonal bands and a common label. Interchange the two
-    # projectors in the second band. Apply the instrument without reading
-    # a band label, then compare squared errors with the two separate sums.
-    for j in (0, 1):
-        maps = [F, F[::-1]]
-        desired = [pair[j], pair[1 - j]]
-        blocks = [(2, -3), (-4, 1)]
-        total = Q()
-        for label in range(2):
-            stacked = []
-            for band, (x, y) in enumerate(blocks):
-                op = maps[band][label]
-                a, b, c, d = sub(op, desired[band] if j == label else O)
-                stacked.extend((a * x + b * y, c * x + d * y))
-            total += sum(t * t for t in stacked)
-        separate = Q()
-        for ops, pj, (x, y) in zip(maps, desired, blocks):
-            diag = add(M, pj, times(-1, mul(pj, ops[j])), times(-1, mul(adj(ops[j]), pj)))
-            separate += x * x * diag[0] + x * y * (diag[1] + diag[2]) + y * y * diag[3]
-        check(total == separate and total > 0)
-
-    # The eigenvalues of A+B are q and q*2**(-gap). Evaluate the
-    # coherent and pinched effects independently, including a sign change.
-    for gap in (2, 10, 24, 48, 192):
-        u = Q(1, 1 << (gap // 2))
-        q = 1 / (1 + u * u)
-        A = times(q / 2, (1, u, u, u * u))
-        B = times(q / 2, (1, -u, -u, u * u))
-        check(psd(A) and psd(B) and add(A, B) == (q, 0, 0, q * u * u))
-        top, bottom = projector(Z), projector(Z, 1)
-        effect = projector(X)
-        for block, expected in ((A, 1), (B, -1)):
-            mixed = mul(top, mul(block, bottom))
-            diagonal = add(sandwich(top, block), sandwich(bottom, block))
-            coherent_prob = tr(mul(effect, block))
-            pinched_prob = tr(mul(effect, diagonal))
-            check(coherent_prob == q * (1 + expected * u) ** 2 / 4)
-            check(
-                coherent_prob - pinched_prob
-                == 2 * tr(mul(effect, mixed))
-                == expected * q * u / 2
-            )
-            check(tr(sq(mixed)) == (q * u / 2) ** 2)
-            check(tr(sq(mixed)) <= (2 * tr(mul(top, add(A, B))) * u) ** 2)
-    return dict(
-        hash_cases=pairs,
-        noncommuting=noncommuting,
-        telescopings=orders,
-        interference=coherent,
-    )
-
-
-def peeling_check():
-    # A cq ensemble with two successive seed bins. First group by
-    # position 0, then position 1. Each first bin is diagonal in Z.
-    # The second bin includes off-diagonal mass from the other group.
-    p, q = projector(Z), projector(Z, 1)
-    v = (Q(9, 25), Q(12, 25), Q(12, 25), Q(16, 25))
-    raw = [add(times(4, p), q), q, times(4, v), times(4, sub(I, v))]
-    check(all(psd(e) for e in raw))
-    seed = [[0, 0, 1, 1], [0, 1, 0, 1]]
-    # At cutoff 2 the second step sees 4p+4v and 4(I-v).
-    rows = raw[:]
-    retained = [I] * 4
-    gone = [O] * 4
-    totals = [tr(add(*rows))]
-    for step in range(2):
-        old = add(*rows)
-        for z in range(2):
-            js = [j for j in range(4) if seed[step][j] == z]
-            group = add(*(rows[j] for j in js))
-            if step == 0:
-                light = q if z == 0 else O
-            elif z == 0:
-                light = times(Q(5, 24), sub(times(Q(32, 5), I), group))
-            else:
-                light = v
-            check(psd(light) and sq(light) == light)
-            check(mul(group, light) == mul(light, group))
-            rest = sub(I, light)
-            check(psd(sub(times(2, light), sandwich(light, group))))
-            check(psd(sub(sandwich(rest, group), times(3, rest))))
-            for j in js:
-                gone[j] = add(gone[j], mul(light, retained[j]))
-                retained[j] = mul(rest, retained[j])
-                rows[j] = sandwich(rest, rows[j])
-                check(rows[j] == sandwich(adj(retained[j]), raw[j]))
-                check(psd(sub(times(4, I), rows[j])))
-        check(psd(sub(old, add(*rows))))
-        totals.append(tr(add(*rows)))
-    check(totals == [14, 12, Q(52, 5)])
-    check(mul(retained[0], p) != mul(p, retained[0]))
-    check(all(add(x, y) == I for x, y in zip(retained, gone)))
-    return list(map(str, totals))
-
-
-def quantum_tag():
-    # m=8, one-bit tag and 256 base words. The caps are 1/256
-    # on the right and 2/256 times the uniform state on the left.
-    M = field(4)
-    effects, source = [], []
-    for v in range(256):
-        effects.append(
-            [times(Q(1, 256), projector(X if v & 1 else Z, t)) for t in range(2)]
-        )
-        source.append([times(Q(1, 512), projector(Z if v & 2 else X, c)) for c in range(2)])
-    check(add(*(e for row in effects for e in row)) == I)
-    check(add(*(a for row in source for a in row)) == times(Q(1, 2), I))
-    for v in range(256):
-        check(add(*effects[v]) == times(Q(1, 256), I))
-        check(add(*source[v]) == times(Q(1, 512), I))
-    # Rotate the X basis to Y on both sides of the trace pairing.
-    # On a Bell vector use the conjugate basis in the first lab. Compute
-    # the amplitudes with Gaussian integers, independently of the trace
-    # calculation. Omitting the conjugation fails in the Y/Y settings.
-    def ray(axis, bit):
-        if axis == "Z":
-            return ((1 - bit, 0), (bit, 0)), 1
-        return ((1, 0), (0, sign(bit))), 2
-
-    def bell_probability(first, second, conjugate=True):
-        a, na = first
-        b, nb = second
-        real = imag = 0
-        for (u, v), (x, y) in zip(a, b):
-            if conjugate:
-                v = -v
-            real += u * x - v * y
-            imag += u * y + v * x
-        return Q(real**2 + imag**2, 2 * na * nb)
-
-    prob = steered = wrong = pairs = 0
-    dist = Counter()
-    cache = {}
-    for v, z in product(range(256), repeat=2):
-        e = extract(M, (v & 15, v >> 4), z & 15, z >> 4, 1)
-        dist[v] += int(e == 0)
-        key = v & 1, z & 2, e
-        if key not in cache:
-            direct = sum(tr(mul(source[z][c], effects[v][e ^ c])) for c in range(2))
-            rays = [
-                (ray("Z" if z & 2 else "Y", c), ray("Y" if v & 1 else "Z", e ^ c))
-                for c in range(2)
-            ]
-            good = sum(bell_probability(a, b) for a, b in rays) / 256**2
-            bad = sum(bell_probability(a, b, False) for a, b in rays) / 256**2
-            check(direct == good)
-            check(all((v0 * (1 << 18)).denominator == 1 for v0 in (direct, good, bad)))
-            cache[key] = tuple(int(v0 * (1 << 18)) for v0 in (direct, good, bad))
-        a, b, c = cache[key]
-        prob += a
-        steered += b
-        wrong += c
-        pairs += 1
-    check(pairs == 65536)
-    check(prob == steered and wrong != prob)
-    check(max(dist[v] for v in range(1, 256)) == 136)
-    # Nontrivial unscaled bound from (2) with deficit zero.
-    p = Q(prob, 1 << 18)
-    check(p == Q(527, 1024))
-    check((p - Q(1, 2)) ** 2 <= Q(1, 2) * (Q(1, 128) + Q(1, 16)) < Q(1, 4))
-    return dict(seed_base_pairs=pairs, success=str(p))
-
-
-# Miniature of (8)-(9). Width m=2, ell=1, b=1 and two indices.
+# Miniature with two fixed sibling parity forms. Width m=2, ell=1, b=1 and two indices.
 # Bit order in a base ciphertext is R, W, tag, starting at the low end.
 # Map the 11-bit base key into two 6-bit children using a zero pad.
 @lru_cache(None)
@@ -553,9 +1806,7 @@ def seed_pair(w, shift):
 
 @lru_cache(None)
 def tag_vector(x, z):
-    return sum(
-        extract(field(1), words(x, 1, 5), a, u, 1) << i for i, (a, u) in enumerate(z)
-    )
+    return sum(extract(field(1), words(x, 1, 5), a, u, 1) << i for i, (a, u) in enumerate(z))
 
 
 def enc(key, msg, R):
@@ -689,540 +1940,48 @@ def code_and_gram():
     )
 
 
-def shifts():
-    # An independent test over F_16 of the character calculation for
-    # (9). Even repeated unshifted seeds must permit cancellation.
-    M = field(4)
-    total = 0
-    peak = Q()
-    for diff in ((1, 2), (0, 1, 1), (3, 0, 1), (1, 0, 0, 1)):
-        coeff = [evaluate(M, diff, j) for j in range(16)]
-        for left, right in [((5, 5, 5), (8, 8, 8)), ((0, 3, 7), (2, 6, 11))]:
-            agg = [0] * 8
-            for A, B in product(range(16), repeat=2):
-                pts = (1, B, M[B][B])
-                val = [coeff[l ^ M[A][b]] for l, b in zip(left, pts)]
-                for mask in range(1, 8):
-                    factors = [v * int(mask >> i & 1) for i, v in enumerate(val)]
-                    phase = xor_sum(M[x][y] for x, y in zip(right, factors))
-                    scalar = sign(trace_bit(4, phase))
-                    roots = sum(evaluate(M, factors, t) == 0 for t in range(16))
-                    if any(factors):
-                        check(roots <= 2)
-                    agg[mask] += scalar * roots
-                    if A in (0, 1, 3):
-                        raw = sum(
-                            sign(trace_bit(4, phase ^ M[a1][evaluate(M, factors, b1)]))
-                            for a1, b1 in product(range(16), repeat=2)
-                        )
-                        check(
-                            raw == scalar * 16 * roots,
-                            "field phase survives the multiplier sum",
-                        )
-            for mask in range(1, 8):
-                v = Q(abs(agg[mask]), 16**3)
-                check(v <= Q(1 + len(diff) - 1 + 2, 16))
-                peak = max(peak, v)
-                total += 1
-    check(total == 56 and peak == Q(991, 4096))
-    # Two equal evaluation rows have constant parity after independent
-    # fixed masks. Moving the second point changes this distribution.
-    controls = []
-    for z2 in (5, 6):
-        trials = Counter()
-        for x in range(256):
-            coeff = words(x, 4, 8)
-            t0 = 1 ^ extract(M, coeff, 5, 8, 1)
-            t1 = extract(M, coeff, z2, 8, 1)
-            trials[t0 ^ t1] += 1
-        controls.append(trials)
-    check(controls == [{1: 256}, {0: 128, 1: 128}])
-    return dict(shifted_characters=total, largest_absolute=str(peak))
-
-
-def split_povm():
-    # One common instrument on a qubit followed by a 4-base, 2-tag
-    # continuation. Both the first measurement and later effects vary.
-    roots = [(Q(3, 5), 0, 0, Q(4, 5)), (Q(4, 5), 0, 0, Q(3, 5))]
-    check(add(*(sq(j) for j in roots)) == I)
-    axes = [Z, times(-1, Z), X, times(-1, X)]
-    highs = [projector(a) for a in axes]
-    lows = [sub(I, p) for p in highs]
-    means = [add(times(Q(3, 8), p), times(Q(1, 8), q)) for p, q in zip(highs, lows)]
-    check(add(*means) == I and add(*highs) == times(2, I))
-    B = {}
-    raw = {}
-    for c, y, i, t in product(range(8), range(2), range(4), range(2)):
-        flip = sign(parity((i + 1) & c) ^ y ^ t)
-        V = X if i < 2 else Z
-        T = add(times(Q(1, 2), means[i]), times(Q(flip, 32), V))
-        tweak = times(Q(sign((c & 1) ^ t), 128), X)
-        # A further opposing term changes the first outcome marginal
-        # between settings, while its mean stays fixed.
-        B[c, y, i, t] = add(
-            sandwich(roots[y], T), times(Q(sign(y ^ parity(5 & c)), 256), Z), tweak
-        )
-        check(psd(B[c, y, i, t]))
-        raw[c, y, i, t] = times(Q(1, 8), sandwich(inv(roots[y]), B[c, y, i, t]))
-        check(sandwich(roots[y], raw[c, y, i, t]) == times(Q(1, 8), B[c, y, i, t]))
-    for c in range(8):
-        check(add(*(b for (k, _, _, _), b in B.items() if k == c)) == I)
-    signed = 0
-    negatives = 0
-    tested = 0
-    for y in range(2):
-        effects = {}
-        for i in range(4):
-            v = add(*(raw[c, y, i, t] for c, t in product(range(8), range(2))))
-            check(v == means[i])
-            check(mul(v, highs[i]) == times(Q(3, 8), highs[i]))
-            check(mul(v, lows[i]) == times(Q(1, 8), lows[i]))
-        for c in range(8):
-            c_total = add(*(raw[c, y, i, t] for i, t in product(range(4), range(2))))
-            check(psd(sub(times(Q(2, 8), I), c_total)))
-            filtered = O
-            for i, t in product(range(4), range(2)):
-                A, U, P = projector(X if (i + c) % 2 else Z, t), raw[c, y, i, t], highs[i]
-                high = sandwich(lows[i], U)
-                filtered = add(filtered, high)
-                diff = sub(U, high)
-                check(diff == sub(add(mul(P, U), mul(U, P)), sandwich(P, U)))
-                signed += int(mul(P, U) != mul(U, P))
-                # The concentrated difference is genuinely signed.
-                negatives += int(not psd(diff))
-                check(bell(A, diff) == 2 * bell(A, mul(P, U)) - bell(A, sandwich(P, U)))
-                check(psd(sub(times(2, add(U, sandwich(P, U))), high)))
-                tested += 1
-            check(psd(sub(times(Q(2 * (2 + 8), 8), I), filtered)))
-            effects[c] = add(filtered, times(Q(3, 32), I))
-        check(add(*effects.values()) == I)
-        # The selected total operator, including a dummy. Miniature
-        # message fibers are two cyclic neighbors of each key.
-        H = [times(4, add(effects[k], effects[(k + 1) % 8])) for k in range(8)]
-        check(add(*H) == times(8, I))
-        moment = times(Q(1, 8), add(*(sq(sub(h, I)) for h in H)))
-        # Centered Markov norm <=1, largest C effect <=2 I/8.
-        check(psd(sub(times(2, I), moment)) and tr(moment) > 0)
-    # Singular normalization identity, with genuine off-diagonal entries.
-    H, root, proj = (4, 0, 0, 0), (2, 0, 0, 0), (1, 0, 0, 0)
-    check(sq(root) == H)
-    for e in (-1, 1):
-        rho = (Q(1, 4), Q(e, 8), Q(e, 8), Q(3, 4))
-        check(tr(mul(rho, H)) == 1 and mul(H, rho) != mul(rho, H))
-        check(tr(mul(rho, sq(sub(I, root)))) <= 2 * tr(mul(rho, sub(I, proj))))
-        for f in (Q(1, 5), Q(4, 5)):
-            check(tr(mul(rho, times(f, H))) == tr(mul(sandwich(root, rho), times(f, I))))
-    check(tested == signed == negatives == 128)
-    return dict(second_effects=tested, noncommuting=signed, indefinite=negatives)
-
-
-def bell_experiment():
-    # All parameters of (8)-(9) are as above. For this outer experiment
-    # the derived key is uniform with an independent spare setting bit.
-    # On outcome 1 the left player sets J and toggles the spare bit.
-    # On outcome 1 the right player sets a particular valid ciphertext.
-    A = [Z, X]
-    B = [times(Q(1, 5), add(times(3, Z), times(k, X))) for k in (4, -4)]
-    chsh = sum(sign(i * j) * bell(A[i], B[j]) for i, j in product(range(2), repeat=2))
-    local = max(x * (z + w) + y * (z - w) for x, y, z, w in product((-1, 1), repeat=4))
-    check(chsh == Q(14, 5) and local == 2)
-    rates = Counter()
-    for i, j, a, b in product(range(2), repeat=4):
-        l, r = projector(A[i], a), projector(B[j], b)
-        check(sq(l) == l and sq(r) == r)
-        prob = bell(l, r)
-        check(prob == (1 + sign(a ^ b) * bell(A[i], B[j])) / 4)
-        check(prob >= 0 and (prob * 20).denominator == 1)
-        rates[j, a, b] += int(prob * 20)
-    for j in range(2):
-        check(sum(rates[j, a, b] for a, b in product(range(2), repeat=2)) == 40)
-    J = (19, 5, 3)
-    fixed = enc(J, 1, 2)
-    law = [0] * 4
-    for C, a, b in product(range(128), range(2), range(2)):
-        out = fixed if b else C
-        sym = dec(J, out) if a else (3 if out == C else 2)
-        law[sym] += rates[C & 1, a, b]
-    check(fixed == 66 and law == [28, 1692, 1733, 1667])
-    check(sum(law) == 128 * 40 and min(law) > 0)
-    # Counts of the selected incidences by base input and by decryption
-    # of the fixed return. The second computation forces a,c and the pads.
-    real = [Counter(), Counter()]
-    for w, s in product(range(2048), range(16)):
-        for msg in range(2):
-            row = [enc((w, s, 0), msg, u) for u in range(4)]
-            for mask in range(4):
-                changed = dec((w, s, mask), fixed)
-                for C in row:
-                    real[msg][C ^ (mask << 5), changed] += 1
-    M = field(2)
-    tvs = []
-    for msg in range(2):
-        observed = [0] * 3
-        total = 0
-        for C in range(128):
-            R, W, T = C & 3, (C >> 2) & 1, (C >> 3) & 3
-            posterior = Counter()
-            for u, v, j, h in product(range(4), repeat=4):
-                a = W ^ msg ^ (M[u][R] & 1)
-                c = T ^ M[h][R ^ M[j][W]]
-                w = a | u << 1 | v << 3 | j << 5 | h << 7 | c << 9
-                for s in range(16):
-                    mask = (C >> 5) ^ tag_vector(C & 31, seed_pair(w, s))
-                    posterior[dec((w, s, mask), fixed)] += 1
-            check(sum(posterior.values()) == 4096)
-            for val in range(3):
-                count = real[msg][C, val]
-                check(count == posterior[val], "selected vs forced posterior")
-                for a, b in product(range(2), repeat=2):
-                    out = fixed if b else C
-                    sym = dec(J, out) if a else (val if b else msg)
-                    observed[sym] += count * rates[C & 1, a, b]
-                    total += count * rates[C & 1, a, b]
-        ideal = law[:3]
-        ideal[msg] += law[3]
-        check(total == sum(observed) == 4096 * sum(ideal))
-        tv = Q(sum(abs(z - 4096 * y) for z, y in zip(observed, ideal)), 2 * total)
-        check(observed == ([7045120, 7045120, 6881280], [229376, 13860864, 6881280])[msg])
-        check(tv == Q(53, 5120))
-        tvs.append(str(tv))
-    check(len(tvs) == 2)
-    return dict(chsh=str(chsh), reference=law, errors=tvs)
-
-
-def inner_controls():
-    m = field(2)
-
-    def advice(x, y):
-        a, b = x & 3, y & 3
-        return a, b, evaluate(m, words(x, 2, 4), a ^ b), evaluate(m, words(y, 2, 4), a ^ b)
-
-    def double(g):
-        return [e for z in g for i in range(2) for e in ((z >> i) & 1, 1 - ((z >> i) & 1))]
-
-    def short(w, seed, bits):
-        # Toy local routine to check causality, not the large weak design.
-        return sum(
-            trace_bit(2, m[(seed + j) % 4][evaluate(m, words(w, 2, 8), (seed ^ j) % 4)])
-            << j
-            for j in range(bits)
-        )
-
-    def direct(x, y, g):
-        # Separate local calculation using cyclic exponents and
-        # Tr(0)=Tr(1)=0, Tr(z)=Tr(z+1)=1 in F_4.
-        def local(w, seed, bits):
-            result = 0
-            for j in range(bits):
-                u = (seed ^ j) & 3
-                value = 0
-                for i in (6, 4, 2, 0):
-                    value = mul_f4(value, u) ^ ((w >> i) & 3)
-                result |= (mul_f4(value, (seed + j) & 3) >> 1) << j
-            return result
-
-        z = local(x, y & 3, 8)
-        for bit in g:
-            w = local(y, z & 3, 2)
-            if bit:
-                w = local(y, local(z, w, 2), 2)
-            z = local(x, w, 8)
-        return local(y, z & 3, 2)
-
-    def primed(y, z, g):
-        a = short(y, z & 3, 2)
-        return short(y, short(z, a, 2), 2) if g else a
-
-    def honest(y, z, bit, log, at_separation=False):
-        log.append("prefix")
-        a = short(y, z & 3, 2)
-        if bit == 0:
-            # Bob holds A privately as W. No A or C message is sent.
-            check(not at_separation)
-            return a
-        if at_separation:
-            log.append("primed prefix")
-        log.append("A")
-        c = short(z, a, 2)
-        if at_separation:
-            log.append("primed W")
-        log.append("C")
-        return short(y, c, 2)
-
-    for x, z in permutations(range(16), 2):
-        check(sum(advice(x, y)[:3] == advice(z, y)[:3] for y in range(16)) <= 4)
-    table = {(x, y): advice(x, y) for x, y in product(range(16), repeat=2)}
-    eq = sum(a != b and table[a] == table[b] for a, b in product(table, repeat=2))
-    check(eq == 960)
-    rounds, positions, zeros = Counter(), Counter(), Counter()
-    for i, j in permutations(range(16), 2):
-        x, y = i, i ^ 12
-        xp, yp = j, j ^ 5
-        g, gp = double([i & 3, i >> 2]), double([j & 3, j >> 2])
-        sep = next(k for k, pair in enumerate(zip(g, gp)) if pair == (1, 0))
-        positions[sep] += 1
-        z, zp = short(x, y & 3, 8), short(xp, yp & 3, 8)
-        received = None
-        for k, (b, bp) in enumerate(zip(g, gp)):
-            stage = "before" if k < sep else "at" if k == sep else "after"
-            rounds[stage] += 1
-            log = []
-            if stage == "after":
-                check(received == zp)
-                wp = primed(yp, received, bp)
-                log.append("primed W")
-            if stage == "at":
-                check(received is None and (b, bp) == (1, 0))
-                # Its value uses only the old primed prefix. The log in
-                # honest() records when this value is actually sent.
-                wp = short(yp, zp & 3, 2)
-            old = z
-            w = honest(y, z, b, log, stage == "at")
-            if stage == "before":
-                log.append("old primed Z")
-                wp = primed(yp, zp, bp)
-                log.append("W")
-                z = short(x, w, 8)
-                log.append("primed W")
-                zp = short(xp, wp, 8)
-            else:
-                zp = short(xp, wp, 8)
-                received = zp
-                log.extend(["new primed Z", "W"])
-                z = short(x, w, 8)
-            if b == 0:
-                zeros[stage] += 1
-                check(w == short(y, old & 3, 2) and "A" not in log and "C" not in log)
-            if stage == "before":
-                check(log[-3:] == ["old primed Z", "W", "primed W"])
-            elif stage == "at":
-                check(
-                    log
-                    == [
-                        "prefix",
-                        "primed prefix",
-                        "A",
-                        "primed W",
-                        "C",
-                        "new primed Z",
-                        "W",
-                    ]
-                )
-            else:
-                check(log[0] == "primed W" and log[-2:] == ["new primed Z", "W"])
-        check(short(y, z & 3, 2) == direct(x, y, g))
-        check(short(yp, received & 3, 2) == direct(xp, yp, gp))
-    check(rounds == {"before": 472, "at": 240, "after": 1208})
-    check([positions[i] for i in range(8)] == [64, 64, 32, 32, 16, 16, 8, 8])
-    check(zeros == {"before": 296, "after": 664})
-    # On an unchanged input pair the primed path is absent.
-    for (x, y), G in table.items():
-        g = double(G)
-        z = short(x, y & 3, 8)
-        for bit in g:
-            log = []
-            w = honest(y, z, bit, log)
-            check(log == (["prefix", "A", "C"] if bit else ["prefix"]))
-            z = short(x, w, 8)
-        check(short(y, z & 3, 2) == direct(x, y, g))
-    # The input flag does not compare the derived values. Count actual
-    # equal values across unequal input pairs in a miniature linear map.
-    keys = {}
-    for (x, y), G in table.items():
-        seed = direct(x, y, double(G))
-        keys[x, y] = ((x >> seed) | (x << (4 - seed))) & 15
-    coincident = sum(v * (v - 1) for v in Counter(keys.values()).values())
-    check(coincident == 4138)
-    # All 2 by 3 binary matrices, repair and adaptive seed union bound.
-    mats = []
-    for a, b in product(range(8), repeat=2):
-        row = [parity(a & z) | parity(b & z) << 1 for z in range(8)]
-        if len(set(row)) < 4:
-            check(sum(abs(row.count(v) - 2) for v in range(4)) >= 8)
-            row = [z & 3 for z in range(8)]
-        check(set(Counter(row).values()) == {2})
-        mats.append(row)
-    check(len(mats) == 64)
-    for a, b in product(mats, repeat=2):
-        for val in range(4):
-            check(sum(aa == val or bb == val for aa, bb in zip(a, b)) <= 4)
-    return dict(
-        colliding_unequal_inputs=eq,
-        rounds=rounds,
-        zero_rounds=zeros,
-        equal_keys_distinct_inputs=coincident,
-        linear_maps=len(mats),
-    )
-
-
-def barriers():
-    tests = 0
-    for n, k in ((1, 1), (2, 1), (2, 2), (2, 3)):
-        N, M = 1 << n, 1 << k
-        for f in product(range(M), repeat=N):
-            cols = Counter(f)
-            for pi in permutations(range(N)):
-                if any(pi[x] == x for x in range(N)):
-                    continue
-                row = Counter((f[x], f[pi[x]]) for x in range(N))
-                tv = Q(sum(max(0, c * M - cols[b]) for (a, b), c in row.items()), N * M)
-                check(1 - Q(N, M * M) <= 2 * tv)
-                tests += 1
-    check(tests == 39316)
-    # Compare a uniform product replacement law with a fixed right
-    # choice. Both laws use the base decoder with the same tag triple.
-    # Here there are two free pad/mask words of two bits each.
-    candidates = [
-        (r, w, t)
-        for r, w, t in product(range(4), repeat=3)
-        if t == field(2)[3][r ^ field(2)[2][w]] ^ 1
-    ]
-
-    def read(k, cipher):
-        pad, mask = divmod(k, 4)
-        r, w, t = cipher
-        if t ^ 1 != mul_f4(3, r ^ mul_f4(2, w)):
-            return None
-        return w ^ pad ^ mul_f4(mask, r)
-
-    joint = Counter()
-    for k, r, w in product(range(16), range(4), range(4)):
-        cipher = (r, w, 1 ^ mul_f4(3, r ^ mul_f4(2, w)))
-        joint[k, cipher] += 1
-    check(set(c for _, c in joint) == set(candidates))
-    decoded = Counter(read(k, c) for k, c in joint.elements())
-    check(decoded == {0: 64, 1: 64, 2: 64, 3: 64})
-    misses = Counter()
-    for left, right in product(range(16), candidates):
-        survivors = Counter(
-            read(k, c) for k, c in joint.elements() if k != left and c != right
-        )
-        check(
-            survivors[read(left, right)] == 57
-            and sorted(survivors.values()) == [56, 56, 56, 57]
-        )
-        misses[Q(sum(survivors.values()), sum(joint.values()))] += 1
-    check(misses == {Q(225, 256): 256})
-    residual = next(iter(misses))
-    point = Counter((k, candidates[0]) for k in range(16))
-    check(sum(p for (k, c), p in point.items() if c != candidates[0]) == 0)
-
-    # A free diagonal consumes one position per row. In this array
-    # the 12 off-diagonal comparisons have constant 3, not 4.
-    array = ((0, 2, 3, 1), (1, 3, 2, 0), (2, 0, 1, 3), (3, 1, 0, 2))
-    diag = [array[i][i] for i in range(4)]
-    check(all(sorted(line) == list(range(4)) for line in [*array, *zip(*array), diag]))
-    weights = [[Q(int(k != diag[u]), 3) for k in range(4)] for u in range(4)]
-    check(all(sum(row) == 1 for row in zip(*weights)))
-    good = 0
-    for x, u in product(range(4), repeat=2):
-        coordinate = array[x][u]
-        dominated = all(int(k == coordinate) <= 3 * weights[u][k] for k in range(4))
-        check(dominated == (x != u))
-        good += int(dominated)
-    check(good == 12)
-    # Comparing marginal equations alone cannot simulate a negative copy.
-    rows = [[int(i != j) for j in range(3)] for i in range(3)]
-    check(all(rows[i][k] == rows[j][k] for i, j, k in permutations(range(3))))
-    check(max(rows[j][i] - rows[i][i] for i, j in permutations(range(3), 2)) == 1)
-    # Full Gram on the 8 cyclic labels using a small first-level witness.
-    s, h, beta = 8, 6, 4
-    H = [[(0, 0, 1, -1, 1, -1, 1, -1)[(j - i) % s] for j in range(s)] for i in range(s)]
-    # First representation puts arbitrary probability uniformly on the
-    # six other matchings. Second representation is centered.
-    a = Q(1, 1 + beta)
-    G = [[0] * 129 for _ in range(129)]
-    G[0][0] = 1
-    labels = list(product(range(2), range(s), range(s)))
-
-    def entry(x, y, u, v):
-        d = int(y == x) - int(y == (x + 1) % s)
-        return a * Q(abs(H[u][v]) + d * H[u][v], s * h) + (1 - a) * Q(1, s * s)
-
-    for i, (side, x, u) in enumerate(labels, 1):
-        G[0][i] = G[i][0] = Q(1, s)
-        for j, (other, y, v) in enumerate(labels, 1):
-            if side == other:
-                z = Q(int(u == v), s)
-                if x != y:
-                    z = a * z + (1 - a) * Q(1, s * s)
-            else:
-                z = entry(y, x, v, u) if side else entry(x, y, u, v)
-            check(z >= 0)
-            G[i][j] = z
-    check(all((240 * v).denominator == 1 for row in G for v in row))
-    check_psd_integer([[int(240 * v) for v in row] for row in G])
-    for x in range(s):
-        for y in range(s):
-            check(
-                all(sum(entry(x, y, u, v) for u in range(s)) == Q(1, s) for v in range(s))
-            )
-            check(
-                all(sum(entry(x, y, u, v) for v in range(s)) == Q(1, s) for u in range(s))
-            )
-
-    def event(y):
-        return sum(entry(0, y, u, v) for u, v in product(range(s), repeat=2) if H[u][v] > 0)
-
-    check(event(0) - event(1) == a == Q(1, 5))
-    return dict(
-        support=tests, list_residual=str(residual), off_diagonal=good, gram_gap=str(a)
-    )
-
-
-def scale_checks():
-    # Symbolic exponents only. N itself is vast, so P and n are not
-    # materialized. Check inequalities after dividing out common powers.
-    gamma = Q(1, 1 << 14)
-    cases = 0
-    for xi in (Q(1, 3), Q(1, 8), Q(1, 1000), Q(1, 10**20)):
-        alpha, d0 = xi / 100, xi / 800
-        kap = d0 * gamma**16
-        eta = kap**4
-        L = -((-2) // kap)
-        N = 100 * (L + 3)
-        check((L - 1) * kap < 2 <= L * kap and d0 + L * kap > 1)
-        check(N - 100 * L == 300 and 2 * d0 < alpha and 4 * alpha < xi)
-        check(2 / d0 * (kap + kap**2 + kap / 4) <= 5 * gamma**16)
-        check(2 * kap**2 + 5 * gamma**8 + 2 * gamma**20 < 8 * gamma**8)
-        check(8 * gamma**8 + 12 * gamma**4 < gamma / 4 and eta < gamma / 4)
-        check(2 * gamma < Q(1, 128) < Q(1, 6))
-        # At log2 P=8N and later, one power of P covers the
-        # weak-design constant and the input endpoint ratio.
-        for u in (8 * N, 32 * N, 128 * N):
-            logn = u * N
-            check((u - 1) * N > u * (100 * L + 299) - 1)
-            check((8 * u + 1) * (N + 1) >= logn)
-            check(N + 2 + logn.bit_length() + 16 * u + 2 < 24 * u)
-            check(28 * u + 8 < 36 * u and 36 * u + 4 < 100 * u - 7)
-            check(logn.bit_length() + 1 < u and 101 * u < (u - 1) * N)
-            check(4 * u + 32 < 8 * u and 3 * u + 2 < 4 * u)
-            cases += 1
-    check(cases == 12)
-    return cases
-
-
 def main():
-    results = {}
-    for test in (
-        fields_and_lists,
-        entropy_projection,
-        small_tree,
-        hash_and_coherence,
-        peeling_check,
-        quantum_tag,
+    tests = (
+        uniform_lengths,
+        bounded_lengths,
+        resource_margin,
+        count_ledger,
+        labels,
+        fibers,
+        fourth_order,
+        ratio_test,
+        walk_count,
+        ordered_products,
+        finite_game,
+        kernel_test,
+        dyadic_profiles,
+        cutoff_identities,
+        hardy,
+        hash_geometry,
+        rotated_merge,
+        cutoff_chain,
+        petz,
+        signed_overlap,
+        grouping,
+        rotations,
+        spectral_bins,
+        moments,
+        merger,
+        coherent_hash,
+        prefix_pruning,
+        normalized_marginal,
+        operator_witnesses,
+        two_query,
+        plane_obstruction,
         code_and_gram,
-        shifts,
-        split_povm,
-        bell_experiment,
-        inner_controls,
-        barriers,
-        scale_checks,
-    ):
-        results[test.__name__] = test()
-    check(len(results) == 13)
-    print(json.dumps(results, sort_keys=True, indent=2))
-    print("PASS - exact finite checks only")
+    )
+    for test in tests:
+        detail = test()
+        print(test.__name__, "OK", *([detail] if detail is not None else []))
+    check(len(tests) == len(set(tests)) == 32)
+    print(len(tests), "finite groups passed.")
+    print("The uniform bound allows arbitrary shared states. The linear exponent")
+    print("uses the stated resource bound. The unrestricted linear exponent is open.")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
   "title": "Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "description": "For every fixed rational 0 < ξ < 1/2 and all sufficiently large n, we construct an explicit uniform polynomial-time classical split-state non-malleable code encoding ℓ = ⌈(1 − 2ξ)n⌉ bits into two n-bit states at rate at least 1/2 − ξ, with perfect correctness and stretched-exponential error at most 2^(−n^c) for some c = c(ξ) > 0 against arbitrary local quantum tampering with pre-shared entanglement of unbounded dimension. The rates approach the split-state capacity of one half. For each pair of noncommunicating operations and each shared state, one message-independent distribution simulates the decoded output for every payload, allowing a symbol that copies the payload. The construction derives a key from the left state and a short seed stored on the right. Alternating extraction protects this key against each short classical report about the key derived from the tampered inputs. A coherent measurement uses a hash to recover the label on large spectral components, even when their projections do not commute. On the remaining components, a tree of short functions supplies an authentication equation that is unlikely to hold. A comparison of amplitudes across spectral bands keeps the error independent of the dimension of the shared state.",
+  "description": "We construct perfectly correct classical non-malleable codes with two equal n-bit shares. For each pair of noncommunicating local operations one message-independent distribution simulates the decoded classical output for every prescribed payload, including rejection. Write L = ceil(log₂ n) and Z = ceil(log₂(L + 1)). One polynomial-time family encodes n − floor(n/A) bits for all integers 8 ≤ A ≤ L with error at most 2^(−Ω(n / (L (A + Z)^(2C)))) for an absolute C against arbitrary prior entanglement on a tensor product. Taking A = L gives rate at least 1/2 − 1/(2L). At fixed rate loss, a second construction gives error at most 2^(−e_A n) under Schmidt number at most 2^(c_A n) for constants c_A, e_A > 0. This includes a linear number of Bell pairs with unlimited shared classical randomness and local workspace. A linear exponent under unrestricted entanglement remains open.\n\nThe uniform bound uses clipped conditional information, ordered groups and coherent recovery from reports containing one current block. A six-address query supplies the linear exponent via a reindexing bound and a comparison of positive guessing probabilities. We also show that a logarithmic operator comparison involving the dilogarithm has unbounded ratio and prove a directed obstruction to rank-based matrix certificates for a growing number of addresses.",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -13,7 +13,7 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "publication_date": "2026-12-31",
   "license": "cc-by-4.0",
   "keywords": [
@@ -21,6 +21,8 @@
     "split-state tampering",
     "quantum side information",
     "entanglement",
-    "randomness extraction"
+    "randomness extraction",
+    "Schmidt number",
+    "quantum-proof extractors"
   ]
 }

@@ -10,7 +10,11 @@ authors:
   - family-names: Wu
     given-names: Peiwei
     orcid: "https://orcid.org/0009-0008-3096-1669"
-version: "1.0.0"
+version: "2.0.0"
 date-released: "2026-12-31"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25820357"
+    description: "Concept DOI for all versions of the manuscript."
 repository-code: "https://github.com/zxcipo753/near-half-rate-entangled-split-state-non-malleable-codes"
 license: CC-BY-4.0
